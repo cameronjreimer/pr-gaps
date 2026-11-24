@@ -98,3 +98,24 @@ stratum and gradient over xmin = 5–311 m² was added as a sensitivity check
 
   α(x) is a candidate α-like comparison when the lognormal fits best (not yet computed
   per stratum).
+
+## α against gap fraction (user question, 2026-11-24)
+
+Is α just a function of gap fraction? `scripts/09_alpha_vs_gapfrac.R` (needs
+`agu_table.py tiles`) answers this with units of a 1 km tile × stratum (≥ 20 ha of C-CAP
+forest covered, ≥ 100 gaps ≥ xmin). Outputs are in `fits/gapfrac_xmin_<v>/`.
+
+- **Gap fraction explains most of the variation in α between units:**
+  - R² is 0.43 for gap fraction alone, 0.14 for stratum alone and 0.51 for both
+    (xmin 10 m²);
+  - at xmin 5 m² the same R² are 0.38, 0.08 and 0.44.
+- **α falls as gap fraction rises up to about 30%,** then levels off and rises slightly.
+- **At matched gap fraction, dry, moist and wet are within about 0.03 of each other.** Dry's
+  higher island-wide α reflects its low gap fraction (median 5% per unit, against about
+  25% for moist and wet).
+- **Montane stays steeper below 30% gap fraction,** by +0.10 (xmin 10, regression effect
+  against dry) and by 0.06–0.15 in the matched bins. It converges at 30–40%.
+- **Caveats:**
+  - there are only 23 dry and 42 montane units;
+  - dry has no units above 20% gap fraction;
+  - the units are spatially autocorrelated, so the regression p-values are too small.
