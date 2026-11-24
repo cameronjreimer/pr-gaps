@@ -2,6 +2,7 @@
 
     python python/agu_table.py table --threshold 3    # analysis/gaps_3m.csv
     python python/agu_table.py area --threshold 2 3   # analysis/gap_area.csv
+    python python/agu_table.py tiles --threshold 3    # analysis/tile_gapfrac_3m.csv
 
 Reads the island run (island_gaps.run_dir()), its covariates/<T>/gaps_covariates.parquet
 (gap_covariates.py) and the plan's area accounting (runs/canopy/area/<id>/areas.csv).
@@ -120,6 +121,39 @@ def area(thresholds):
     print(show.to_string(index=False))
 
 
+def tiles(threshold):
+    """Gap fraction per 1 km tile x stratum (the units of scripts/09_alpha_vs_gapfrac.R).
+
+    Same rule as area(): gap area = footprint x C-CAP forest fraction over all gaps, each
+    gap assigned to the tile of its volume centroid and to its own stratum (Holdridge mode),
+    over the C-CAP forest covered by both flights in that tile and stratum (areas_by_unit.csv,
+    units summed per tile). A gap crossing a tile border counts wholly in its centroid tile.
+    """
+    plan_sha = hashlib.sha256((PLAN / "plan.json").read_bytes()).hexdigest()
+    by_unit = None
+    for marker in (DATA / "runs" / "canopy" / "area").glob("*/area.json"):
+        if json.loads(marker.read_text()).get("plan_sha256") == plan_sha:
+            by_unit = pd.read_csv(marker.parent / "areas_by_unit.csv")
+    if by_unit is None:
+        raise SystemExit("No area accounting for this plan")
+    by_unit["tile"] = by_unit.unit.str.slice(0, 11)
+    by_unit["stratum"] = by_unit.forest_type.map(STRATA).fillna("other")
+    forest = by_unit.groupby(["tile", "stratum"]).forest_ccap_ha.sum().rename("forest_ccap_ha")
+    gaps = joined(threshold)
+    gaps["tile"] = ["E%04d_N%04d" % (x, y) for x, y in
+                    zip(np.floor(gaps.volume_centroid_x / 1000).astype(int),
+                        np.floor(gaps.volume_centroid_y / 1000).astype(int))]
+    gaps["gap_ha"] = gaps.footprint_area_m2 * gaps.forest_ccap_frac / 1e4
+    gap = gaps.groupby(["tile", "stratum"]).gap_ha.sum()
+    out = pd.concat([forest, gap], axis=1).fillna({"gap_ha": 0.0}).reset_index()
+    out["gap_fraction"] = out.gap_ha / out.forest_ccap_ha
+    out = out[out.forest_ccap_ha > 0]
+    path = OUT / f"tile_gapfrac_{label(threshold)}.csv"
+    out.to_csv(path, index=False)
+    print(f"{path}: {len(out)} tile x stratum units")
+    print(out.groupby("stratum").gap_fraction.describe().round(3).to_string())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -127,9 +161,13 @@ def main():
     t.add_argument("--threshold", type=float, default=3.0)
     a = sub.add_parser("area")
     a.add_argument("--threshold", type=float, nargs="+", default=[3.0])
+    u = sub.add_parser("tiles")
+    u.add_argument("--threshold", type=float, default=3.0)
     args = p.parse_args()
     if args.command == "table":
         table(args.threshold)
+    elif args.command == "tiles":
+        tiles(args.threshold)
     else:
         area(args.threshold)
 
