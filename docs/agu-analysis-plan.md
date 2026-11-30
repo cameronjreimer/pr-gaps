@@ -182,7 +182,7 @@ Results:
 ## α along gradients at matched gap fraction (user, 2026-11-30)
 
 `scripts/11_alpha_gradient_gapfrac.R` (xmin 10 m², outputs in `fits/gradient_gapfrac_xmin_10/`)
-bins gaps by gradient quintile (07's breaks) within bins of the gap fraction of their tile ×
+bins gaps by gradient quintile (07's breaks; gust added, plus an all-units baseline) within bins of the gap fraction of their tile ×
 stratum unit, and fits α per cell with a 95% tile bootstrap.
 
 - **Canopy height holds at every gap fraction.** α runs from about 2.02 under the shortest
@@ -193,6 +193,12 @@ stratum unit, and fits α per cell with a 95% tile bootstrap.
 - **Elevation and rainfall flatten** within bins above 10% gap fraction (within ±0.05). Their
   weak island-wide trends are partly the gap-fraction effect; the wettest quintile stays a
   little steeper.
+- **Maria peak gust (added 2026-11-30;** the gap's footprint mean of the NIST peak gust). α is
+  flat across gust quintiles (1.79–1.80 from 36 to 55 m/s, all units) and rises only in the
+  windiest quintile (1.83 at ~63 m/s). Within gap-fraction bins above 20% it stays within
+  1.76–1.80. The rise in the windiest quintile appears mainly in the low-damage bins
+  (0–20%), which are likely the short ridge-top montane forests: canopy height rather than wind.
+  Gust adds ΔR² 0.05 over gap fraction in the unit regression, like canopy height.
 - **Gap fraction shifts every curve:** the 0–10% bin sits 0.1–0.2 above the others, which
   are close to each other above 20%.
 - A unit-level regression (unit α ~ gap fraction + unit median of one gradient) shows
