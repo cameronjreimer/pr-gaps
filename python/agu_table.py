@@ -4,6 +4,7 @@
     python python/agu_table.py area --threshold 2 3   # analysis/gap_area.csv
     python python/agu_table.py tiles --threshold 3    # analysis/tile_gapfrac_3m.csv
     python python/agu_table.py helmer --threshold 2 3 # analysis/gap_area_helmer.csv
+    python python/agu_table.py gust --threshold 2 3   # analysis/tile_gust.csv (needs tiles at each T)
 
 Reads the island run (island_gaps.run_dir()), its covariates/<T>/gaps_covariates.parquet
 (gap_covariates.py) and the plan's area accounting (runs/canopy/area/<id>/areas.csv).
@@ -196,6 +197,62 @@ def helmer(thresholds):
     print(out.round(3).to_string(index=False))
 
 
+def tile_gust(thresholds):
+    """Maria peak gust over the C-CAP forest of each 1 km tile, beside the tile's gap fraction.
+
+    Unit = tile (all strata pooled; stratum = the one with most forest). Gust is averaged over
+    C-CAP forest cells on a 10 m grid of the tile, so every forest cell counts, not only gap
+    columns (a gap-weighted mean would favour the damaged ground). Coverage within the tile
+    is not applied; gap fraction comes from tiles() (forest covered by both flights).
+    """
+    import rasterio
+    from pyproj import Transformer
+
+    frac = None
+    for t in thresholds:
+        path = OUT / f"tile_gapfrac_{label(t)}.csv"
+        if not path.is_file():
+            raise SystemExit(f"No {path}: run `agu_table.py tiles --threshold {t:g}` first")
+        f = pd.read_csv(path)
+        by_tile = f.groupby("tile")[["forest_ccap_ha", "gap_ha"]].sum()
+        by_tile[f"gap_fraction_{label(t)}"] = by_tile.gap_ha / by_tile.forest_ccap_ha
+        if frac is None:
+            dom = f.sort_values("forest_ccap_ha").drop_duplicates("tile", keep="last").set_index("tile").stratum
+            frac = by_tile[["forest_ccap_ha"]].assign(stratum=dom)
+        frac[f"gap_fraction_{label(t)}"] = by_tile[f"gap_fraction_{label(t)}"]
+    covariates = DATA / "interim" / "covariates"
+    grids = {}
+    for key, folder in (("ccap", "ccap"), ("gust", "maria_gust_topo")):
+        with rasterio.open(sorted((covariates / folder).glob("*_32161.tif"))[0]) as src:
+            values = src.read(1).astype(np.float64)
+            if src.nodata is not None:
+                values[values == src.nodata] = np.nan
+            grids[key] = (values, ~src.transform)
+    to_area = Transformer.from_crs("EPSG:32620", "EPSG:32161", always_xy=True)
+    offsets = np.arange(5, 1000, 10.0)
+    gx, gy = np.meshgrid(offsets, offsets)
+    rows = []
+    for tile in frac.index:
+        east, north = tile.split("_")
+        x, y = to_area.transform(int(east[1:]) * 1000 + gx.ravel(), int(north[1:]) * 1000 + gy.ravel())
+        sampled = {}
+        for key, (values, inverse) in grids.items():
+            col, row = inverse * (np.asarray(x), np.asarray(y))
+            col, row = np.floor(col).astype(np.int64), np.floor(row).astype(np.int64)
+            ok = (row >= 0) & (row < values.shape[0]) & (col >= 0) & (col < values.shape[1])
+            v = np.full(len(col), np.nan)
+            v[ok] = values[row[ok], col[ok]]
+            sampled[key] = v
+        forest = np.isin(sampled["ccap"], (9, 10, 11, 13, 16)) & np.isfinite(sampled["gust"])
+        g = sampled["gust"][forest] * 0.44704  # mph -> m/s
+        rows.append({"tile": tile, "gust_mean_ms": g.mean() if len(g) else np.nan,
+                     "gust_max_ms": g.max() if len(g) else np.nan, "gust_forest_cells": int(forest.sum())})
+    out = frac.join(pd.DataFrame(rows).set_index("tile")).reset_index()
+    out.to_csv(OUT / "tile_gust.csv", index=False)
+    print(f"{OUT / 'tile_gust.csv'}: {len(out)} tiles")
+    print(out.describe().round(3).to_string())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -205,6 +262,8 @@ def main():
     a.add_argument("--threshold", type=float, nargs="+", default=[3.0])
     u = sub.add_parser("tiles")
     u.add_argument("--threshold", type=float, default=3.0)
+    w = sub.add_parser("gust")
+    w.add_argument("--threshold", type=float, nargs="+", default=[2.0, 3.0])
     h = sub.add_parser("helmer")
     h.add_argument("--threshold", type=float, nargs="+", default=[2.0, 3.0])
     args = p.parse_args()
@@ -214,6 +273,8 @@ def main():
         tiles(args.threshold)
     elif args.command == "helmer":
         helmer(args.threshold)
+    elif args.command == "gust":
+        tile_gust(args.threshold)
     else:
         area(args.threshold)
 
