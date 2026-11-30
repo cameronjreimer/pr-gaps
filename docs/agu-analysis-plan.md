@@ -132,3 +132,26 @@ forest covered, ≥ 100 gaps ≥ xmin). Outputs are in `fits/gapfrac_xmin_<v>/`.
 Tiles from version 1 count as not done, so the per-tile and combine jobs rerun them:
 `bash /workdir/cr657/m3/run_gapcov_v2.sh submit 3`, then `… table 3`.
 `agu_table.py` then carries the new columns into `analysis/gaps_3m.csv`.
+
+## Forest area by Helmer formation (2026-11-30)
+
+`area.py` now also writes `areas_by_helmer.csv`; it was rerun as job 817401, and its
+Holdridge totals are unchanged (C-CAP forest covered: 38,958 ha).
+`agu_table.py helmer` writes `analysis/gap_area_helmer.csv`.
+
+- **The four largest forest formations** cover 22,565 ha (58%) of the covered C-CAP forest:
+  - Seasonal Evergreen and Evergreen Forest: 14,878 ha;
+  - Seasonal Evergreen and Semi-Deciduous Forest on Karst: 3,334 ha;
+  - Sierra Palm, Transitional and Tall Cloud Forest: 3,177 ha;
+  - Semi-Deciduous and Drought Deciduous Forest on Karst: 1,513 ha.
+- **About 11,000 ha of C-CAP 2010 forest is non-forest in Helmer c. 2000:**
+  - pasture: 6,485 + 133 ha;
+  - urban: 2,448 + 293 ha;
+  - sun coffee and woody agriculture: 1,050 ha.
+
+  Likely causes are forest regrowth between 2000 and 2010, and the two maps' differing
+  classes and resolution.
+- **Caveat on gap fractions:** each gap's area is assigned to its modal Helmer class, while
+  forest area is counted per column. Small classes next to large gaps can therefore exceed
+  100% (Pterocarpus Swamp: 38 ha of forest, 1.9 at 3 m). Gap fractions per class need the
+  per-column split if they are used.
