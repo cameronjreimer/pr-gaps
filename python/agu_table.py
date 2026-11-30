@@ -3,6 +3,7 @@
     python python/agu_table.py table --threshold 3    # analysis/gaps_3m.csv
     python python/agu_table.py area --threshold 2 3   # analysis/gap_area.csv
     python python/agu_table.py tiles --threshold 3    # analysis/tile_gapfrac_3m.csv
+    python python/agu_table.py helmer --threshold 2 3 # analysis/gap_area_helmer.csv
 
 Reads the island run (island_gaps.run_dir()), its covariates/<T>/gaps_covariates.parquet
 (gap_covariates.py) and the plan's area accounting (runs/canopy/area/<id>/areas.csv).
@@ -66,7 +67,18 @@ def joined(threshold):
     gaps = gaps.merge(pd.read_parquet(cov, columns=[c for c in COV_COLUMNS if c in have]),
                       on="object_id", how="left", validate="1:1")
     gaps["stratum"] = gaps.holdridge.map(STRATA).fillna("other")
+    if "helmer_code" in gaps and "helmer" not in gaps:  # covariates combined without the class list
+        gaps["helmer"] = gaps.helmer_code.map(helmer_names())
     return gaps
+
+
+def helmer_names():
+    """Helmer class number -> name (the class list in interim/covariates/helmer_formations/)."""
+    lists = sorted((DATA / "interim" / "covariates" / "helmer_formations").glob("*class_list*.txt"))
+    if not lists:
+        return {}
+    classes = pd.read_csv(lists[0], sep="\t", quoting=3)
+    return dict(zip(classes.Class_number.astype(float), classes.Class_name.astype(str)))
 
 
 def table(threshold):
@@ -158,6 +170,32 @@ def tiles(threshold):
     print(out.groupby("stratum").gap_fraction.describe().round(3).to_string())
 
 
+def helmer(thresholds):
+    """Gap area and gap fraction per Helmer formation, over the C-CAP forest covered by both
+    flights in that formation (areas_by_helmer.csv from area.py). Same rule as area()."""
+    plan_sha = hashlib.sha256((PLAN / "plan.json").read_bytes()).hexdigest()
+    path = None
+    for marker in (DATA / "runs" / "canopy" / "area").glob("*/area.json"):
+        if json.loads(marker.read_text()).get("plan_sha256") == plan_sha:
+            path = marker.parent / "areas_by_helmer.csv"
+    if path is None or not path.is_file():
+        raise SystemExit("No areas_by_helmer.csv: rerun python/area.py")
+    names = helmer_names()
+    forest = pd.read_csv(path).groupby("helmer_code")[["covered_ha", "forest_ccap_ha"]].sum()
+    out = forest.copy()
+    for t in thresholds:
+        gaps = joined(t)
+        gaps["gap_ha"] = gaps.footprint_area_m2 * gaps.forest_ccap_frac / 1e4
+        out[f"gap_ha_{label(t)}"] = gaps.groupby("helmer_code").gap_ha.sum()
+        out[f"gap_fraction_{label(t)}"] = out[f"gap_ha_{label(t)}"] / out.forest_ccap_ha
+    out.index = out.index.astype(float)
+    out.insert(0, "helmer", out.index.map(names))
+    out = out.sort_values("forest_ccap_ha", ascending=False).reset_index()
+    OUT.mkdir(parents=True, exist_ok=True)
+    out.to_csv(OUT / "gap_area_helmer.csv", index=False)
+    print(out.round(3).to_string(index=False))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -167,11 +205,15 @@ def main():
     a.add_argument("--threshold", type=float, nargs="+", default=[3.0])
     u = sub.add_parser("tiles")
     u.add_argument("--threshold", type=float, default=3.0)
+    h = sub.add_parser("helmer")
+    h.add_argument("--threshold", type=float, nargs="+", default=[2.0, 3.0])
     args = p.parse_args()
     if args.command == "table":
         table(args.threshold)
     elif args.command == "tiles":
         tiles(args.threshold)
+    elif args.command == "helmer":
+        helmer(args.threshold)
     else:
         area(args.threshold)
 
