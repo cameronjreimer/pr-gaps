@@ -9,7 +9,8 @@
 ## Reads  analysis/gaps_3m.csv and analysis/tile_gapfrac_3m.csv (as 09)
 ## Writes analysis/fits/gradient_gapfrac_xmin_<v>/:
 ##   matched.csv/.png   alpha per gradient quintile within gap-fraction bins, pooled gaps,
-##                      95% tile bootstrap (cells need >= 5 tiles and >= 500 gaps)
+##                      95% tile bootstrap (cells need >= 5 tiles and >= 500 gaps);
+##                      frac_bin "all" = every unit, the unmatched baseline
 ##   units.csv          per unit: alpha, gap fraction, median of each gradient
 ##   model.txt/.png     unit alpha ~ ns(gap fraction) + ns(gradient), weighted by n;
 ##                      the gradient's partial effect at the median gap fraction
@@ -32,7 +33,8 @@ FRAC_BREAKS   <- c(0, 0.1, 0.2, 0.3, 0.4, Inf)
 FRAC_LABELS   <- c("0-10%", "10-20%", "20-30%", "30-40%", ">=40%")
 STRATA    <- c("dry", "moist", "wet", "montane")
 GRADIENTS <- c(elev_m = "Elevation (m)", ppt_mm = "Mean annual rainfall (mm)",
-               slope_deg = "Slope (degrees)", chm_mean_m = "Pre-storm canopy height (m)")
+               slope_deg = "Slope (degrees)", chm_mean_m = "Pre-storm canopy height (m)",
+               maria_gust_mean_ms = "Maria peak gust (m/s)")
 set.seed(20170920)
 
 dir_in  <- file.path(DATA, "runs", "canopy", "island", RUN, "analysis")
@@ -67,22 +69,27 @@ matched <- rbindlist(lapply(names(GRADIENTS), function(v) {
   d[, q := as.integer(grad_bin)]
   med <- d[, .(grad_median = median(get(v))), by = .(q)]
   cells <- d[, if (uniqueN(tile) >= 5 && .N >= 500) boot(.SD), by = .(frac_bin, q)]
+  cells <- rbind(cells[, frac_bin := as.character(frac_bin)], d[, boot(.SD), by = .(q)][, frac_bin := "all"], use.names = TRUE)
   cells[med, on = "q", nomatch = 0][, gradient := v]
 }))
+matched[, frac_bin := factor(frac_bin, levels = c(FRAC_LABELS, "all"))]
 setorder(matched, gradient, frac_bin, q)
 fwrite(matched, file.path(dir_out, "matched.csv"))
 
 pm <- copy(matched)
 pm[, gradient := factor(gradient, levels = names(GRADIENTS), labels = GRADIENTS)]
 p <- ggplot(pm, aes(grad_median, alpha, colour = frac_bin, group = frac_bin)) +
-  geom_line(linewidth = 0.6) + geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.25) +
-  facet_wrap(~gradient, scales = "free_x") + scale_colour_viridis_d(end = 0.9, direction = -1) +
+  geom_line(aes(linetype = frac_bin == "all"), linewidth = 0.6, show.legend = FALSE) +
+  geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.25) +
+  facet_wrap(~gradient, scales = "free_x", ncol = 3) +
+  scale_colour_manual(values = c(setNames(rev(viridisLite::viridis(5, end = 0.9)), FRAC_LABELS), all = "grey35"),
+                      labels = c(FRAC_LABELS, "all units")) +
   labs(x = "Gradient quintile (median of gaps in the cell)", y = expression(alpha ~ "(95% tile bootstrap)"),
        colour = "Gap fraction\nof the unit",
        title = "Gap size exponent along gradients at similar gap fraction",
        subtitle = sprintf("3 m gaps >= %g m2 in tile x forest-type units (>= %d ha forest); cells >= 5 tiles, >= 500 gaps",
                           XMIN, MIN_FOREST_HA)) + theme_bw(12)
-ggsave(file.path(dir_out, "matched.png"), p, width = 9, height = 6.5, dpi = 200)
+ggsave(file.path(dir_out, "matched.png"), p, width = 12, height = 7, dpi = 200)
 
 ## --- Units: alpha ~ gap fraction + gradient ----------------------------------
 units <- tail_g[, c(list(n_tail = .N, alpha = alpha_of(size)),
@@ -126,12 +133,12 @@ p <- ggplot(pred, aes(x)) +
   geom_ribbon(aes(ymin = lo, ymax = hi), fill = "grey80") +
   geom_line(aes(y = adjusted, linetype = "at median gap fraction")) +
   geom_line(aes(y = unadjusted, linetype = "gradient only")) +
-  facet_wrap(~gradient, scales = "free_x") +
+  facet_wrap(~gradient, scales = "free_x", ncol = 3) +
   scale_linetype_manual(values = c("at median gap fraction" = "solid", "gradient only" = "dashed")) +
   labs(x = "Unit median of the gradient (5th-95th percentile of units)", y = expression(alpha),
        linetype = NULL, title = "Gradient effect on alpha with and without gap fraction",
        subtitle = "Unit alpha ~ ns(gap fraction, 3) + ns(gradient, 3), weighted by gaps >= xmin") +
   theme_bw(12) + theme(legend.position = "bottom")
-ggsave(file.path(dir_out, "model.png"), p, width = 8.5, height = 6.5, dpi = 200)
+ggsave(file.path(dir_out, "model.png"), p, width = 11, height = 6.5, dpi = 200)
 print(matched, digits = 3)
 cat("done:", dir_out, "\n")
