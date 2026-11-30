@@ -19,7 +19,9 @@ each column takes the mask and zone cells holding its centre. Columns are owned 
 so the sums are exact counts of 1 m columns.
 
 Writes $PR_GAPS_DATA/runs/canopy/area/<id>/: areas.csv (pair x forest type),
-areas_by_unit.csv, area.json (settings, inputs). The id hashes the plan and settings.
+areas_by_unit.csv, area.json (settings, inputs), and areas_by_helmer.csv (unit x Helmer
+formation code, the same columns; added 2026-11-30, outside the id so the Holdridge
+outputs keep their place). The id hashes the plan and settings.
 Run it as one job after step 1; units without a cache are listed and left out.
 """
 
@@ -114,6 +116,7 @@ def main():
     lossyear = Grid(one("hansen", "*lossyear*_32161.tif"))
     ccap = Grid(one("ccap", "*_32161.tif"))
     zones, zone_names = zone_grid()
+    helmer = Grid(one("helmer_formations", "*_32161.tif"))
     to_area = Transformer.from_crs(plan_units.UNIT_CRS, CRS_AREA, always_xy=True)
     settings = {"treecover_min_pct": args.treecover, "hansen_loss_years": [2001, 2016],
                 "ccap_forest_codes": list(CCAP_FOREST), "forest_type": "Holdridge LifeZonesDesc",
@@ -123,7 +126,7 @@ def main():
     out = canopy.DATA / "runs" / "canopy" / "area" / canopy.stable_id(settings)[:16]
     out.mkdir(parents=True, exist_ok=True)
 
-    rows, missing = [], []
+    rows, helmer_rows, missing = [], [], []
     for unit in plan.itertuples(index=False):
         unit = pd.Series(unit._asdict())
         cache = plan_units.UNITS / unit.unit / "cache"
@@ -148,6 +151,10 @@ def main():
                               "forest_hansen": covered & hansen, "forest_ccap": covered & forest_ccap,
                               "forest_both": covered & hansen & forest_ccap,
                               "forest_either": covered & (hansen | forest_ccap)})
+        by_helmer = frame.drop(columns="zone").assign(helmer_code=helmer.sample(x, y, fill=0))
+        by_helmer = (by_helmer.groupby("helmer_code").sum() / 1e4).add_suffix("_ha").reset_index()
+        by_helmer["unit"], by_helmer["rank"] = unit.unit, unit["rank"]
+        helmer_rows.append(by_helmer)
         summed = frame.groupby("zone").sum() / 1e4  # 1 m columns -> ha
         summed.columns = [f"{c}_ha" for c in summed.columns]
         summed = summed.reset_index()
@@ -159,10 +166,12 @@ def main():
     by_unit = pd.concat(rows, ignore_index=True)
     pairs = pd.read_csv(canopy.PLAN / "pairs.csv")[["rank", "campaign_a", "campaign_b", "block_a"]]
     by_unit.to_csv(out / "areas_by_unit.csv", index=False)
+    pd.concat(helmer_rows, ignore_index=True).to_csv(out / "areas_by_helmer.csv", index=False)
     areas = (by_unit.drop(columns="unit").groupby(["rank", "forest_type"], as_index=False).sum()
              .merge(pairs, on="rank", how="left"))
     areas.to_csv(out / "areas.csv", index=False)
-    canopy.write_json(out / "area.json", {**settings, "units": len(plan) - len(missing),
+    canopy.write_json(out / "area.json", {**settings, "helmer_input": str(helmer.path),
+                                          "units": len(plan) - len(missing),
                                           "units_without_cache": missing})
 
     totals = areas.drop(columns=["rank", "campaign_a", "campaign_b", "block_a"]).groupby("forest_type").sum()
