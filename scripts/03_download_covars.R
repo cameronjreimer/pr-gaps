@@ -245,20 +245,21 @@ PR_BBOX <- c(xmin = -68.0, xmax = -65.0, ymin = 17.5, ymax = 18.8)  # lon/lat
 
 HARMONIZE <- data.frame(
   layer  = c("hansen", "hansen", "hansen", "ccap", "ccap_high_res",
-             "gap_landcover", "helmer_formations", "prism", "holdridge"),
+             "gap_landcover", "helmer_formations", "prism", "holdridge",
+             "maria_gust_topo"),
   ## regex on the path under raw/covariates/<layer>/
   find   = c("treecover2000.*[.]tif$", "lossyear.*[.]tif$", "datamask.*[.]tif$",
              "[.]tif$", "[.]tif$", "[.]tif$", "PR_Land_Cover_TIFF/.*[.]tif$",
-             "[.]asc$", "[.]gdb$"),
+             "[.]asc$", "[.]gdb$", "HMaria_Gust_Topo_PR[.]tif$"),
   method = c("bilinear", "near", "near", "near", "near", "near", "near",
-             "bilinear", "vector"),
-  crop   = c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
+             "bilinear", "vector", "bilinear"),
+  crop   = c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
   ## TRUE: all matching files are mosaicked and projected as one raster.
-  mosaic = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE),
+  mosaic = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE),
   ## Output cell size in metres; NA keeps terra's choice (about the native size).
   ## The high-res tiles come in slightly different sizes once each is projected
   ## alone, so the mosaic pins them to one 2 m grid.
-  res    = c(NA, NA, NA, NA, 2, NA, NA, NA, NA),
+  res    = c(NA, NA, NA, NA, 2, NA, NA, NA, NA, NA),
   stringsAsFactors = FALSE
 )
 

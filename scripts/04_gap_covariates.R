@@ -11,6 +11,8 @@
 ##     holdridge           Holdridge life zone        zone with the largest overlap
 ##     ppt_mm              PRISM 1963-1995            mean of cells (raw / 100)
 ##     tmax_c, tmin_c      PRISM 1963-1995            mean of cells (raw / 100)
+##     gust_ms             NIST Maria max 3-s gust    mean of cells (mph x 0.44704)
+##                         (with topographic speedup, 10 m, ~100 m grid)
 ##   raw/gliht/<2017 campaign>/lidar/geotiff/ (EPSG:32620, 1 m)
 ##     elev_m              DTM                        mean of cells
 ##     slope_deg           slope                      mean of cells
@@ -109,6 +111,7 @@ gapcl <- interim_raster("gap_landcover", "_32161[.]tif$")
 ppt   <- interim_raster("prism", "_ppt_.*_32161[.]tif$")
 tmax  <- interim_raster("prism", "_tmax_.*_32161[.]tif$")
 tmin  <- interim_raster("prism", "_tmin_.*_32161[.]tif$")
+gust  <- interim_raster("maria_gust_topo", "_32161[.]tif$")
 holdridge <- st_read(list.files(file.path(interim, "holdridge"), "[.]gpkg$",
                                 full.names = TRUE)[1], quiet = TRUE)
 
@@ -203,6 +206,8 @@ for (gap_file in gap_files) {
     ppt_mm     = weighted_mean(cells(ppt,  gaps_area), n, scale = 0.01),
     tmax_c     = weighted_mean(cells(tmax, gaps_area), n, scale = 0.01),
     tmin_c     = weighted_mean(cells(tmin, gaps_area), n, scale = 0.01),
+    ## NIST wind field is in mph (registry: maria_gust_topo).
+    gust_ms    = weighted_mean(cells(gust, gaps_area), n, scale = 0.44704),
     elev_m     = weighted_mean(cells(gliht$dtm,   gaps_gliht), n),
     slope_deg  = weighted_mean(cells(gliht$slope, gaps_gliht), n),
     aspect_deg = circular_mean(cells(gliht$aspect, gaps_gliht), n),

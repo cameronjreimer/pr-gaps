@@ -87,6 +87,11 @@ gl_map_spec <- function(file, raw_root) {
     continuous("Mean annual minimum temperature, 1963–1995", "°C",
                viridisLite::plasma(7, direction = -1, end = 0.95),
                transform = function(v) v / 100)
+  ## NIST Maria wind field: stored in mph; mapped in m/s like the gap table.
+  else if (grepl("HMaria_Gust_Topo", f))
+    continuous("Hurricane Maria maximum 3-s gust, with topographic speedup",
+               "m/s at 10 m", viridisLite::magma(7, direction = -1, end = 0.95),
+               transform = function(v) v * 0.44704)
   else if (grepl("Holdridge", f))
     list(kind = "vector", title = "Holdridge life zones", field = "LifeZonesDesc",
          wrap = 36)
