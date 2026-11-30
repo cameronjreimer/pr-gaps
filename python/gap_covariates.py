@@ -24,6 +24,10 @@ Per gap:
   aspect, CHM mean and max, and canopy rugosity (SD of CHM cells > 2 m in a centred
   41 m window, as R/ingest/08_gliht_rasters.R; computed per tile from a 20 m buffer, so
   windows are complete wherever the strips have data).
+- Hurricane Maria topographic peak gust (interim/covariates/maria_gust_topo, ~100 m,
+  added 2026-11-30): mean and max over the gap's columns, in the raster's units.
+- helmer: the Helmer formation name of helmer_code, when the class list
+  (PuertoRico_class_list_cloudf2class.txt) is in interim/covariates/helmer_formations/.
 Missing data stays out of each mean; *_n columns say how many columns had a value.
 """
 
@@ -50,6 +54,10 @@ RUGOSITY_WINDOW = 41
 RUGOSITY_MIN_HEIGHT_M = 2.0
 GLIHT_PRODUCTS = ("DTM", "slope", "aspect", "CHM")
 CLASS_LAYERS = ("ccap", "gap_landcover", "helmer", "holdridge")
+# Bump when the per-gap columns change: tiles and the combined table written by an older
+# version count as not done, so the gapcov / gapcovjoin stages redo them.
+# 2 (2026-11-30): Maria gust.
+COV_VERSION = 2
 
 
 def out_dir(root=None):
@@ -216,6 +224,7 @@ def tile_partials(tile):
         for key, pattern in (("ppt", "*_ppt_*_32161.tif"), ("tmax", "*_tmax_*_32161.tif"),
                              ("tmin", "*_tmin_*_32161.tif")):
             values[key] = sample_window(area.one("prism", pattern), ax, ay) * 0.01
+        values["gust"] = sample_window(area.one("maria_gust_topo", "*_32161.tif"), ax, ay)
 
         # 2017 G-LiHT rasters of each column's own pair.
         x0, y0 = plan_units.tile_corner(tile)
@@ -250,6 +259,7 @@ def tile_partials(tile):
         frame["gap"] = cols.gap.to_numpy()
         sums = frame.groupby("gap").sum()
         sums["chm_max"] = pd.Series(values["chm"]).groupby(cols.gap.to_numpy()).max()
+        sums["gust_max"] = pd.Series(values["gust"]).groupby(cols.gap.to_numpy()).max()
 
         zone, _ = holdridge_codes(ax, ay)
         layers = {"ccap": ccap, "gap_landcover": sample_window(area.one("gap_landcover", "*_32161.tif"), ax, ay),
@@ -265,12 +275,27 @@ def tile_partials(tile):
     sums.reset_index().to_parquet(out / f"{tile}.parquet", index=False)
     classes.to_parquet(out / f"{tile}_classes.parquet", index=False)
     canopy.write_json(out / f"{tile}.json", {"tile": tile, "threshold_m": THRESHOLD, "columns": int(len(cols)),
-                                             "gaps": int(len(sums)), "commit": commit()})
+                                             "gaps": int(len(sums)), "commit": commit(),
+                                             "version": COV_VERSION})
     canopy.stamp(f"{tile}: {len(cols):,} columns of {len(sums):,} gaps")
 
 
+def current(marker):
+    """A done marker written by this COV_VERSION (older outputs lack later columns)."""
+    return marker.is_file() and json.loads(marker.read_text()).get("version", 1) >= COV_VERSION
+
+
 def tile_done(tile, root=None):
-    return (out_dir(root) / "tiles" / f"{tile}.json").is_file()
+    return current(out_dir(root) / "tiles" / f"{tile}.json")
+
+
+def helmer_names():
+    """Helmer class number -> name, or {} when the class list is not on this machine."""
+    lists = sorted((area.COVARIATES / "helmer_formations").glob("*class_list*.txt"))
+    if not lists:
+        return {}
+    classes = pd.read_csv(lists[0], sep="\t", quoting=3)
+    return dict(zip(classes.Class_number.astype(float), classes.Class_name.astype(str)))
 
 
 # ------------------------------------------------------------------ combine
@@ -285,7 +310,8 @@ def combine():
     parts = [pd.read_parquet(out / "tiles" / f"{t}.parquet") for t in tiles]
     parts = pd.concat([p for p in parts if len(p)], ignore_index=True)
     chm_max = parts.groupby("gap").chm_max.max()
-    s = parts.drop(columns="chm_max").groupby("gap").sum()
+    gust_max = parts.groupby("gap").gust_max.max()
+    s = parts.drop(columns=["chm_max", "gust_max"]).groupby("gap").sum()
     gaps = pd.read_parquet(root / "gaps" / island_gaps.label(THRESHOLD) / "gaps.parquet",
                            columns=["object_id", "footprint_area_m2", "voxel_volume_m3", "main_pair_rank"])
     if len(s) != len(gaps) or not (s.n_columns.reindex(gaps.object_id).to_numpy() == gaps.footprint_area_m2).all():
@@ -310,14 +336,19 @@ def combine():
         table[f"{layer}_code"] = modes[layer].reindex(table.index) if layer in modes else np.nan
     names = ["none"] + zone_names()
     table["holdridge"] = [names[int(c)] if np.isfinite(c) else None for c in table.pop("holdridge_code")]
+    helmer = helmer_names()
+    if helmer:
+        table["helmer"] = table.helmer_code.map(helmer)
 
     for key, column in (("ppt", "ppt_mm"), ("tmax", "tmax_c"), ("tmin", "tmin_c"), ("elev", "elev_m"),
-                        ("slope", "slope_deg"), ("chm", "chm_mean_m"), ("rugosity", "rugosity_m")):
+                        ("slope", "slope_deg"), ("chm", "chm_mean_m"), ("rugosity", "rugosity_m"),
+                        ("gust", "maria_gust_mean")):
         table[column] = s[f"{key}_sum"] / s[f"{key}_n"].where(s[f"{key}_n"] > 0)
         if key in ("elev", "chm", "rugosity"):
             table[f"{column.rsplit('_', 1)[0]}_n"] = s[f"{key}_n"].astype(np.int64)
     table["aspect_deg"] = np.where(s.aspect_n > 0, np.rad2deg(np.arctan2(s.aspect_sin, s.aspect_cos)) % 360, np.nan)
     table["chm_max_m"] = chm_max
+    table["maria_gust_max"] = gust_max
     table.index.name = "object_id"
     table = table.reset_index()
     table.to_parquet(out / "gaps_covariates.parquet", index=False)
@@ -339,13 +370,14 @@ def combine():
     comparison = pd.DataFrame(rows)
     comparison.to_csv(out / "mask_comparison.csv", index=False)
     canopy.write_json(out / "covariates.json", {"threshold_m": THRESHOLD, "gaps": int(len(table)),
-                                                "commit": commit()})
+                                                "commit": commit(), "version": COV_VERSION,
+                                                "helmer_names": bool(helmer)})
     print(comparison[["holdridge", "gaps", "gap_area_ha", "hansen30_forest_area_ha", "ccap_forest_area_ha",
                       "hansen30_keep50_gaps", "ccap_keep50_gaps", "union30_keep50_gaps"]].to_string(index=False))
 
 
 def combine_done(root=None):
-    return (out_dir(root) / "covariates.json").is_file()
+    return current(out_dir(root) / "covariates.json")
 
 
 def main():

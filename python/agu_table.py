@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 DATA = Path(os.environ.get("PR_GAPS_DATA") or "/ibstorage/cam/G-LiHT/data")
 PLAN = Path(os.environ.get("PR_GAPS_PLAN") or DATA / "interim" / "work_units")
@@ -47,7 +48,7 @@ GAP_COLUMNS = ["object_id", "footprint_area_m2", "voxel_volume_m3", "n_points", 
                "mean_hag_m", "max_hag_m", "volume_centroid_x", "volume_centroid_y", "main_pair_rank",
                "main_pair_flagged", "touches_coverage_edge", "crosses_pair_border"]
 COV_COLUMNS = ["object_id", "forest_ccap_frac", "holdridge", "elev_m", "ppt_mm", "tmax_c", "slope_deg",
-               "chm_mean_m"]
+               "chm_mean_m", "helmer_code", "helmer", "maria_gust_mean", "maria_gust_max"]
 
 
 def label(t):
@@ -60,7 +61,10 @@ def joined(threshold):
     if not cov.is_file():
         raise SystemExit(f"No {cov}: run gap_covariates.py with PR_GAPS_COV_THRESHOLD={threshold:g} first")
     gaps = pd.read_parquet(ROOT / "gaps" / name / "gaps.parquet", columns=GAP_COLUMNS)
-    gaps = gaps.merge(pd.read_parquet(cov, columns=COV_COLUMNS), on="object_id", how="left", validate="1:1")
+    # Covariate tables written before COV_VERSION 2 lack the gust (and maybe helmer) columns.
+    have = set(pq.read_schema(cov).names)
+    gaps = gaps.merge(pd.read_parquet(cov, columns=[c for c in COV_COLUMNS if c in have]),
+                      on="object_id", how="left", validate="1:1")
     gaps["stratum"] = gaps.holdridge.map(STRATA).fillna("other")
     return gaps
 
