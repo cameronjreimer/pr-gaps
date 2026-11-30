@@ -178,3 +178,39 @@ Results:
   there is short, so a 2–3 m drop is a larger share of it, and less of it can fall. Short
   canopy height may confound the relationship.
 - **The loess curves above about 70 m/s rest on few tiles.**
+
+## α along gradients at matched gap fraction (user, 2026-11-30)
+
+`scripts/11_alpha_gradient_gapfrac.R` (xmin 10 m², outputs in `fits/gradient_gapfrac_xmin_10/`)
+bins gaps by gradient quintile (07's breaks) within bins of the gap fraction of their tile ×
+stratum unit, and fits α per cell with a 95% tile bootstrap.
+
+- **Canopy height holds at every gap fraction.** α runs from about 2.02 under the shortest
+  canopy (~10 m) to 1.68–1.73 at ~19 m, and up again in the tallest quintile; this range of
+  about 0.3 is the same as without matching.
+- **The slope U-shape holds at every gap fraction:** 1.85–1.90 at both ends against
+  1.71–1.73 at 26°.
+- **Elevation and rainfall flatten** within bins above 10% gap fraction (within ±0.05). Their
+  weak island-wide trends are partly the gap-fraction effect; the wettest quintile stays a
+  little steeper.
+- **Gap fraction shifts every curve:** the 0–10% bin sits 0.1–0.2 above the others, which
+  are close to each other above 20%.
+- A unit-level regression (unit α ~ gap fraction + unit median of one gradient) shows
+  smaller gradient effects (ΔR² 0.02–0.09), because unit medians average out the variation
+  within units; the matched bins are the better read.
+
+## Size of each gap against its environment (user, 2026-11-30)
+
+`scripts/12_gap_size_vs_covariates.R` (846,773 gaps ≥ 10 m², outputs in
+`fits/gap_level_xmin_10/`) compares each gap's area with its own covariate values.
+
+- **Place explains little of single-gap size:** R² 0.035 for all covariates together
+  (0.038 with unit gap fraction). Canopy height carries most of it (drop-one ΔR² 0.022),
+  then slope (0.008); the others are under 0.002. Spearman ρ is under 0.06 island-wide.
+- **The tail is where the signal is.** The share of gaps ≥ 1,000 m² rises from 0.1% under
+  7 m canopy to 2.7% at 20 m, then falls to 0.7% over 29 m canopy; it peaks at 2% on 20–30°
+  slopes and falls to 0.1% above 45°; it rises with unit gap fraction (0.1% → 2%). It falls
+  slightly with elevation (1.8% → 0.8%) and is flat with gust.
+- Median gap size barely moves (20–29 m²) along any covariate.
+- **Caveat:** covariates are gap footprint means, so a large gap's values are pulled toward
+  the local mean, and extremes are left to small gaps partly for that reason alone.
