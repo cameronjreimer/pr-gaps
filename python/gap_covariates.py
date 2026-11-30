@@ -25,7 +25,8 @@ Per gap:
   41 m window, as R/ingest/08_gliht_rasters.R; computed per tile from a 20 m buffer, so
   windows are complete wherever the strips have data).
 - Hurricane Maria topographic peak gust (interim/covariates/maria_gust_topo, ~100 m,
-  added 2026-11-30): mean and max over the gap's columns, in the raster's units.
+  NIST, Mudd et al. 2024; added 2026-11-30): mean and max over the gap's columns, in m/s
+  (the raster is in mph; m/s as 04_gap_covariates.R).
 - helmer: the Helmer formation name of helmer_code, when the class list
   (PuertoRico_class_list_cloudf2class.txt) is in interim/covariates/helmer_formations/.
 Missing data stays out of each mean; *_n columns say how many columns had a value.
@@ -58,6 +59,7 @@ CLASS_LAYERS = ("ccap", "gap_landcover", "helmer", "holdridge")
 # version count as not done, so the gapcov / gapcovjoin stages redo them.
 # 2 (2026-11-30): Maria gust.
 COV_VERSION = 2
+MPH_TO_MS = 0.44704
 
 
 def out_dir(root=None):
@@ -224,7 +226,8 @@ def tile_partials(tile):
         for key, pattern in (("ppt", "*_ppt_*_32161.tif"), ("tmax", "*_tmax_*_32161.tif"),
                              ("tmin", "*_tmin_*_32161.tif")):
             values[key] = sample_window(area.one("prism", pattern), ax, ay) * 0.01
-        values["gust"] = sample_window(area.one("maria_gust_topo", "*_32161.tif"), ax, ay)
+        # NIST 3-s peak gust at 10 m, Exposure C, with topographic speedup; stored in mph.
+        values["gust"] = sample_window(area.one("maria_gust_topo", "*_32161.tif"), ax, ay) * MPH_TO_MS
 
         # 2017 G-LiHT rasters of each column's own pair.
         x0, y0 = plan_units.tile_corner(tile)
@@ -342,13 +345,13 @@ def combine():
 
     for key, column in (("ppt", "ppt_mm"), ("tmax", "tmax_c"), ("tmin", "tmin_c"), ("elev", "elev_m"),
                         ("slope", "slope_deg"), ("chm", "chm_mean_m"), ("rugosity", "rugosity_m"),
-                        ("gust", "maria_gust_mean")):
+                        ("gust", "maria_gust_mean_ms")):
         table[column] = s[f"{key}_sum"] / s[f"{key}_n"].where(s[f"{key}_n"] > 0)
         if key in ("elev", "chm", "rugosity"):
             table[f"{column.rsplit('_', 1)[0]}_n"] = s[f"{key}_n"].astype(np.int64)
     table["aspect_deg"] = np.where(s.aspect_n > 0, np.rad2deg(np.arctan2(s.aspect_sin, s.aspect_cos)) % 360, np.nan)
     table["chm_max_m"] = chm_max
-    table["maria_gust_max"] = gust_max
+    table["maria_gust_max_ms"] = gust_max
     table.index.name = "object_id"
     table = table.reset_index()
     table.to_parquet(out / "gaps_covariates.parquet", index=False)

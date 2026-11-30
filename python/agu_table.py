@@ -48,7 +48,7 @@ GAP_COLUMNS = ["object_id", "footprint_area_m2", "voxel_volume_m3", "n_points", 
                "mean_hag_m", "max_hag_m", "volume_centroid_x", "volume_centroid_y", "main_pair_rank",
                "main_pair_flagged", "touches_coverage_edge", "crosses_pair_border"]
 COV_COLUMNS = ["object_id", "forest_ccap_frac", "holdridge", "elev_m", "ppt_mm", "tmax_c", "slope_deg",
-               "chm_mean_m", "helmer_code", "helmer", "maria_gust_mean", "maria_gust_max"]
+               "chm_mean_m", "helmer_code", "helmer", "maria_gust_mean_ms", "maria_gust_max_ms"]
 
 
 def label(t):
