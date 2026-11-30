@@ -155,3 +155,26 @@ Holdridge totals are unchanged (C-CAP forest covered: 38,958 ha).
   forest area is counted per column. Small classes next to large gaps can therefore exceed
   100% (Pterocarpus Swamp: 38 ha of forest, 1.9 at 3 m). Gap fractions per class need the
   per-column split if they are used.
+
+## Gap fraction against Maria peak gust (2026-11-30)
+
+Method:
+- `agu_table.py gust` takes the NIST modelled gust, averaged over each 1 km tile's C-CAP
+  forest on a 10 m grid (m/s).
+- `scripts/10_gapfrac_vs_gust.R` compares that with the tile's gap fraction: 753 tiles
+  with ≥ 20 ha of forest covered. Outputs are in `fits/gust/`.
+
+Results:
+- **Weak positive relationship overall.** Spearman ρ is 0.21 at 2 m and 0.27 at 3 m.
+  Gust alone gives R² 0.05–0.06.
+- **Forest-weighted gap fraction rises with gust decile** (gust 38 → 65 m/s):
+  34% → 69% at 2 m, 20% → 34% at 3 m.
+- **By stratum:**
+  - moist is strongest (ρ 0.39 at 2 m, 0.52 at 3 m);
+  - dry is about 0.3;
+  - wet is about 0;
+  - montane is negative (−0.40 and −0.30).
+- **Montane and the highest-gust tiles** are ridge-top palm, elfin and cloud forest. The canopy
+  there is short, so a 2–3 m drop is a larger share of it, and less of it can fall. Short
+  canopy height may confound the relationship.
+- **The loess curves above about 70 m/s rest on few tiles.**
