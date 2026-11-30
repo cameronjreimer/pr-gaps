@@ -119,3 +119,16 @@ forest covered, ≥ 100 gaps ≥ xmin). Outputs are in `fits/gapfrac_xmin_<v>/`.
   - there are only 23 dry and 42 montane units;
   - dry has no units above 20% gap fraction;
   - the units are spatially autocorrelated, so the regression p-values are too small.
+
+## New covariates (user, 2026-11-30)
+
+`gap_covariates.py` version 2 adds two things to every gap:
+- **Hurricane Maria peak gust,** in m/s, as `maria_gust_mean_ms` and `maria_gust_max_ms`.
+  The source is NIST (Mudd et al. 2024): a 3-s gust with topographic speedup. The raster is
+  in mph and is converted at ×0.44704.
+- **The Helmer formation name** (`helmer`), next to the existing `helmer_code`. The name needs
+  `PuertoRico_class_list_cloudf2class.txt` in `interim/covariates/helmer_formations/`.
+
+Tiles from version 1 count as not done, so the per-tile and combine jobs rerun them:
+`bash /workdir/cr657/m3/run_gapcov_v2.sh submit 3`, then `… table 3`.
+`agu_table.py` then carries the new columns into `analysis/gaps_3m.csv`.
