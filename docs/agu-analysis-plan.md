@@ -244,3 +244,42 @@ Run with `bash /workdir/cr657/m3/run_fbins.sh submit`, then `… figures`.
   is 33% by that method and 54% by columns. The 2 m half of the gap-fraction-vs-gust
   comparison (`10_gapfrac_vs_gust.R`) should be redone from `unit_env.csv`. At 3 m the two
   methods agree within about 1 point.
+
+### Results (fbins job 817402 + 819223, 2026-12-01)
+
+The covered C-CAP forest totals 38,958 ha, the same as area.py.
+- **Island gap fraction:** 43.1% at 2 m and 26.4% at 3 m.
+- **By stratum, 2 m / 3 m:**
+  - dry: 13.8% / 7.0%;
+  - moist: 42.7% / 26.4%;
+  - wet: 49.4% / 30.8%;
+  - montane: 35.9% / 17.1%.
+- **By Helmer formation (per column):**
+  - Seasonal Evergreen and Evergreen Forest, on karst and off it: 51–52% / 33%;
+  - the two cloud-forest classes: 41% / 21%;
+  - the drought-deciduous and serpentine classes: 8–25% / 4–15%.
+- **Canopy height is the strongest variable.** At 3 m, gap fraction rises from about 0 under
+  2 m canopy, to 26% at 14 m, to 58% at 28 m. For tile units, R² is 0.42 at 3 m and 0.56 at
+  2 m, and ρ is 0.5–0.8 within every stratum. Part of this is mechanical: a column whose
+  canopy was shorter than the threshold cannot drop by it. The rise continues well above
+  the threshold, though.
+- **Rainfall:** gap fraction rises steeply from 5% to 24% (3 m) between 950 and 1,500 mm,
+  which is the dry to moist transition. It is then about flat at 28–34%, with a peak of
+  41% around 3,100 mm. In montane forest it falls with rainfall (ρ −0.47).
+- **Elevation:** at 3 m, gap fraction peaks at 31% around 250–450 m and falls to 17% above
+  900 m.
+- **Slope:** nearly flat (25–30%).
+- **Maria gust:** island-wide gap fraction is flat (22–28%) from 34 to 60 m/s and rises
+  only in the windiest bins (31–34% above 60 m/s).
+  - Within strata it rises in wet (28% → 50%) and moist (20% → 40%).
+  - It falls in montane (ρ −0.42).
+  - Unit ρ is 0.30 (3 m) and 0.35 (2 m).
+- **Joint unit model:** R² 0.80 at 2 m and 0.73 at 3 m.
+  - Canopy height is the largest drop-one loss (0.16 / 0.13), then gust (0.05 / 0.08),
+    elevation (0.06) and temperature and rainfall (0.03–0.04).
+  - Stratum adds almost nothing once these are in (≤ 0.004). The differences between forest
+    types are carried by canopy height and climate.
+- **Caveats:**
+  - units are spatially autocorrelated, and the variables are correlated with each other;
+  - C-CAP 2010 forest includes columns with almost no 2017 canopy (about 3% of forest is
+    under 3 m CHM).
