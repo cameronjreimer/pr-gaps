@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from canopy import DATA, GLIHT  # noqa: E402
 
 WORKFLOW = Path(os.environ.get("PR_GAPS_WORKFLOW") or DATA / "workflow")
-ORDER = ["retile", "dtm", "step1", "area", "voxels", "label", "join", "points", "qc", "gapcov", "gapcovjoin"]
+ORDER = ["retile", "dtm", "step1", "area", "voxels", "label", "join", "points", "qc", "gapcov", "gapcovjoin", "fbins", "fbinsjoin"]
 
 
 # ------------------------------------------------------------- stage definitions
@@ -170,6 +170,18 @@ def gapcovjoin_done(task):
     return gap_covariates.combine_done()
 
 
+def fbins_done(task):
+    import forest_bins
+
+    return forest_bins.tile_done(task)
+
+
+def fbinsjoin_done(task):
+    import forest_bins
+
+    return forest_bins.combine_done()
+
+
 STAGES = {
     "retile": (retile_tasks, retile_done),
     "dtm": (lambda: ["all"], dtm_done),
@@ -182,6 +194,8 @@ STAGES = {
     "qc": (lambda: ["all"], qc_done),
     "gapcov": (label_tasks, gapcov_done),
     "gapcovjoin": (lambda: ["all"], gapcovjoin_done),
+    "fbins": (label_tasks, fbins_done),
+    "fbinsjoin": (lambda: ["all"], fbinsjoin_done),
 }
 
 

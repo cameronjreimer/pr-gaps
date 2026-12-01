@@ -53,6 +53,8 @@ case "$STAGE" in
     qc)     "$PYTHON" -u python/island_qc.py ;;
     gapcov) "$PYTHON" -u python/gap_covariates.py tile --tile "$TASK" ;;
     gapcovjoin) "$PYTHON" -u python/gap_covariates.py combine ;;
+    fbins)  "$PYTHON" -u python/forest_bins.py tile --tile "$TASK" ;;
+    fbinsjoin) "$PYTHON" -u python/forest_bins.py combine ;;
     *)      echo "Unknown stage $STAGE" >&2; exit 1 ;;
 esac
 echo "[$(date '+%F %T')] finished"
