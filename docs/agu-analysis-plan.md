@@ -220,3 +220,27 @@ stratum unit, and fits α per cell with a 95% tile bootstrap.
 - Median gap size barely moves (20–29 m²) along any covariate.
 - **Caveat:** covariates are gap footprint means, so a large gap's values are pulled toward
   the local mean, and extremes are left to small gaps partly for that reason alone.
+
+## Gap fraction by forest type and environment (user, 2026-12-01)
+
+Gap fraction along a gradient needs the forest area in each bin, not just the gaps.
+`python/forest_bins.py` (new workflow stages `fbins` per tile and `fbinsjoin`) samples every
+covered C-CAP forest 1 m column for:
+- elevation, slope and canopy height from its pair's 2017 G-LiHT rasters;
+- PRISM rainfall and maximum temperature;
+- Maria peak gust;
+- Holdridge stratum and Helmer code.
+
+It flags each column as gap at 2 m and 3 m. `scripts/13_gapfrac_env.R` then writes
+`fits/gapfrac_env/`:
+- gap fraction by stratum and by Helmer formation, per column, so the old modal-class
+  problem (Pterocarpus at 190%) goes away;
+- gap fraction along each variable, in 20 bins of equal forest area;
+- per-unit R² values, a joint model and drop-one losses.
+
+Run with `bash /workdir/cr657/m3/run_fbins.sh submit`, then `… figures`.
+- **The per-tile 2 m gap fractions from `agu_table.py tiles` are unreliable.** They assign a
+  whole gap object to its centroid tile, and at 2 m the objects span many tiles. One tile
+  is 33% by that method and 54% by columns. The 2 m half of the gap-fraction-vs-gust
+  comparison (`10_gapfrac_vs_gust.R`) should be redone from `unit_env.csv`. At 3 m the two
+  methods agree within about 1 point.
