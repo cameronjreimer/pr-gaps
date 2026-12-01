@@ -15,7 +15,7 @@ centre, as area.py and gap_covariates.py do, for
 - Hurricane Maria peak gust (NIST, mph -> m/s);
 - Holdridge stratum (10 m zones, grouped as agu_table.STRATA) and Helmer formation code;
 
-and flagged as gap at 2 m and 3 m when it lies in a gap object's footprint (the gap columns
+and flagged as gap at 2 m and 3 m (and 3 m gaps >= 10 m2 only) when it lies in a gap object's footprint (the gap columns
 of island_gaps.py, as gap_covariates.tile_columns). A column in two gaps counts once.
 
 tile writes runs/canopy/island/<run>/forest_bins/tiles/<tile>.parquet (stratum x variable x
@@ -44,8 +44,11 @@ import gap_covariates as gc  # noqa: E402
 import island_gaps  # noqa: E402
 import units as plan_units  # noqa: E402
 
-VERSION = 1
+VERSION = 2
 THRESHOLDS = (2.0, 3.0)
+# Column flags: name -> (threshold, smallest gap footprint kept, m2). gap_3m_ge10 (v2, 2026-12-01)
+# keeps only 3 m gaps of >= 10 m2, the minimum size of the AGU size-distribution fits.
+FLAGS = {"gap_2m": (2.0, 0.0), "gap_3m": (3.0, 0.0), "gap_3m_ge10": (3.0, 10.0)}
 STRATA = {"Subtropical Dry Forest": "dry", "Subtropical Moist Forest": "moist",
           "Subtropical Wet Forest": "wet", "Subtropical Rain Forest": "wet",
           "Lower Montane Wet Forest": "montane", "Lower Montane Rain Forest": "montane"}
@@ -59,8 +62,21 @@ def out_dir(root=None):
     return (root or island_gaps.run_dir()) / "forest_bins"
 
 
-def gap_keys(root, tile, threshold):
-    """Sorted keys (ix * 2**32 + iy) of the gap columns in one tile (gap_covariates.tile_columns)."""
+def large_gap_ids(root, name, min_area):
+    """Object ids of the gaps whose footprint is >= min_area m2 (cached per process)."""
+    key = (str(root), name, min_area)
+    if key not in _LARGE:
+        g = pd.read_parquet(root / "gaps" / name / "gaps.parquet", columns=["object_id", "footprint_area_m2"])
+        _LARGE[key] = np.sort(g.object_id.to_numpy(np.int64)[g.footprint_area_m2.to_numpy() >= min_area])
+    return _LARGE[key]
+
+
+_LARGE = {}
+
+
+def gap_keys(root, tile, threshold, min_area=0.0):
+    """Sorted keys (ix * 2**32 + iy) of the gap columns in one tile (gap_covariates.tile_columns),
+    of gaps with a footprint of at least min_area m2."""
     name = island_gaps.label(threshold)
     path = root / "tiles" / tile / name / "voxels.parquet"
     if not path.is_file():
@@ -69,7 +85,10 @@ def gap_keys(root, tile, threshold):
     offset = pd.read_csv(root / "gaps" / name / "nodes.csv").set_index("tile").at[tile, "offset"]
     node_gap = np.load(root / "gaps" / name / "node_gap.npy", mmap_mode="r")
     gap = np.asarray(node_gap[offset + cols.label.to_numpy(np.int64) - 1], np.int64)
-    cols = cols[gap > 0]
+    keep = gap > 0
+    if min_area > 0:
+        keep &= np.isin(gap, large_gap_ids(root, name, min_area))
+    cols = cols[keep]
     return np.unique(cols.ix.to_numpy(np.int64) * 2**32 + cols.iy.to_numpy(np.int64))
 
 
@@ -86,7 +105,7 @@ def bin_lower(name, index):
 
 def write_empty(out, tile):
     """A tile with no covered C-CAP forest: empty tables, so combine and status still count it."""
-    gaps = [f"gap_{island_gaps.label(t)}" for t in THRESHOLDS]
+    gaps = list(FLAGS)
     pd.DataFrame({c: pd.Series(dtype="int64") for c in ["forest", *gaps, "bin_lower"]}).assign(
         stratum=pd.Series(dtype="object"), variable=pd.Series(dtype="object")
     ).to_parquet(out / f"{tile}.parquet", index=False)
@@ -149,7 +168,7 @@ def tile_counts(tile):
                 continue
             values[key][here] = mosaic[r[here], c[here]]
 
-    flags = {f"gap_{island_gaps.label(t)}": np.isin(keys, gap_keys(root, tile, t)) for t in THRESHOLDS}
+    flags = {k: np.isin(keys, gap_keys(root, tile, t, m)) for k, (t, m) in FLAGS.items()}
     frame = pd.DataFrame({"stratum": stratum, "forest": 1, **{k: v.astype(np.int64) for k, v in flags.items()}})
     parts = []
     for name in VARIABLES:
@@ -192,7 +211,7 @@ def combine():
     missing = [m.stem for m in markers if not current(m)]
     if missing:
         raise SystemExit(f"{len(missing)} tiles from an older version, e.g. {missing[:3]}")
-    gaps = [f"gap_{island_gaps.label(t)}" for t in THRESHOLDS]
+    gaps = list(FLAGS)
     bins = pd.concat([pd.read_parquet(tiles / f"{m.stem}.parquet") for m in markers], ignore_index=True)
     bins = bins.groupby(["variable", "stratum", "bin_lower"], as_index=False)[["forest"] + gaps].sum()
     bins = bins.rename(columns={"forest": "forest_ha", **{g: f"{g}_ha" for g in gaps}})
