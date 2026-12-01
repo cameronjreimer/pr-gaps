@@ -283,3 +283,30 @@ The covered C-CAP forest totals 38,958 ha, the same as area.py.
   - units are spatially autocorrelated, and the variables are correlated with each other;
   - C-CAP 2010 forest includes columns with almost no 2017 canopy (about 3% of forest is
     under 3 m CHM).
+
+## Island scaling and the gap-area tail (user questions, 2026-12-01)
+
+- **Scaling, following Espírito-Santo et al. 2014 (Nat. Commun. 5:3434):** a stratified ratio.
+  Each stratum's sample gap fraction is multiplied by its island C-CAP 2010 forest area
+  (30 m raster; dry 51,694, moist 293,455, wet 156,190, montane 11,505, total 512,844 ha).
+  - Result: about 133,500 ha at 3 m (26.0%) and 220,500 ha at 2 m (43.0%).
+  - Covered share of each stratum: dry 4.9%, moist 6.3%, wet 10.1%, montane 18.8%.
+- **Split by gap size, 3 m, paper's classes (< 0.1, 0.1–5, ≥ 5 ha):** 51 / 36 / 13% of gap
+  area (gaps ≥ 20 m² only: 47 / 39 / 14%). With classes < 1, 1–10, ≥ 10 ha: 75 / 17 / 8%.
+  The paper's Amazon background split is 98.7 / 1.1 / 0.3%.
+- **Does the model fit change this?** We used models fitted to all 3 m gaps to predict the
+  area in gaps larger than the largest observed (194 ha), up to caps of 1,000 to 513,000 ha
+  (`/workdir/cr657/m3/tail_area.R`, output `tail_area.csv`).
+  - Fits at xmin 10 m² cannot be used for area: they are driven by the counts of small
+    gaps. The power law predicts 3.4× the observed area within the observed range, and the
+    lognormal predicts 0.86×.
+  - Fits at the KS xmin of 311 m² reproduce the observed area within 3%. Share of all gap
+    area predicted beyond 194 ha:
+    - piecewise (best AIC) 0.9–1.3%;
+    - exponential cutoff < 0.1%;
+    - lognormal and Weibull 3–6%;
+    - power law (α 2.10, worst supported) 7–20%, growing with the cap.
+  - So the observed ≥ 5 ha share (13%) would be at most about 13–20%, and close to 13% under
+    the better-supported models.
+  - **Caveat:** the piecewise break (5.1 ha) is where gaps start hitting the coverage edge,
+    so the steepening may partly be the flight-line width, not the forest.
