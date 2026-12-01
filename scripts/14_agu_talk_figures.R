@@ -2,47 +2,32 @@
 ## AGU 2026 talk: results figures and tables (user, 2026-12-01).
 ## 3 m gaps and a 10 m2 minimum gap size everywhere, unless a figure says otherwise.
 ##
-##   module load R/4.5.2
-##   Rscript scripts/14_agu_talk_figures.R      # from the repo root; about a minute, no fitting
+##   Rscript scripts/14_agu_talk_figures.R      # from the repo root; seconds, server or laptop
 ##
-## Reads existing outputs only (no new fits or bootstraps):
-##   analysis/gaps_3m.csv, tile_gapfrac_3m.csv, gap_area.csv, forest_bins.csv, unit_env.csv
-##   fits/xmin_10/                          alpha per stratum, model comparison (07, AGU_XMIN=10)
-##   fits/gapfrac_xmin_10[_gf10]/           alpha per stratum x unit gap-fraction bin (09)
-##   fits/gradient_gapfrac_xmin_10[_gf10]/  alpha per gradient quintile x gap-fraction bin (11)
-##     The _gf10 folders (units binned by the gap fraction of gaps >= 10 m2) are used when
-##     present; make them with AGU_XMIN=10 AGU_GAPFRAC_MIN_M2=10 Rscript scripts/09_... / 11_...
-##   derived/validation/lfdp/quadrat_fit_stats.csv   LFDP field validation (06_lfdp_...)
-##   analysis/island_forest.csv (python/island_forest.py: island C-CAP 2010 forest per stratum)
-##   Holdridge zones and the island boundary (maps)
-## Writes $PR_GAPS_DATA/figures/agu2026_results/: main/ and supplement/ PNGs (250 dpi),
-## the tables as CSV and PNG, and README.md (what each file shows and its definitions).
+## Reads only the small bundle made on the server by scripts/14a_agu_figure_data.R:
+##   <figures>/data/  with <figures> = $AGU_FIG_DIR, else $PR_GAPS_DATA/figures/agu2026_results,
+##   else ../data/figures/agu2026_results (the repo's sibling data folder, as on the PC).
+## On a laptop: unzip agu2026_figure_data.zip into <figures>/ so the tables sit in <figures>/data/.
+## R packages: data.table, ggplot2, sf, gridExtra, gtable, stringr, scales, viridisLite.
+## Writes <figures>/main/ and <figures>/supplement/ (PNG at 250 dpi; tables also as CSV).
 ##
-## Gap fraction here = in-forest area of 3 m gaps >= 10 m2 (footprint x forest_ccap_frac)
-## / C-CAP 2010 forest covered by both flights; per tile, the per-pixel fraction scaled to
-## gaps >= 10 m2 (R/fits/unit_gapfrac.R). The one exception is gap fraction along the
-## gradients, which needs per-pixel counts (python/forest_bins.py): those still count every
-## 3 m gap, because the v2 counts with the 10 m2 rule have not been run.
+## Gap fraction = in-forest area of 3 m gaps >= 10 m2 / C-CAP 2010 forest covered by both
+## flights; per tile, the per-pixel fraction scaled to gaps >= 10 m2 (R/fits/unit_gapfrac.R).
+## Exception: gap fraction along the gradients (06) counts every 3 m gap (forest_bins.py v1
+## counts; README in <figures>/).
 ## ---------------------------------------------------------------------------
 
 suppressPackageStartupMessages({
-  library(data.table); library(ggplot2); library(sf); library(patchwork); library(gridExtra); library(grid)
+  library(data.table); library(ggplot2); library(sf); library(gridExtra); library(grid)
 })
 sf_use_s2(FALSE)
-source(file.path("R", "fits", "size_models.R"))
-source(file.path("R", "fits", "unit_gapfrac.R"))
 
-RUN  <- Sys.getenv("PR_GAPS_ISLAND_RUN", "df81889aa38eecef")
-DATA <- Sys.getenv("PR_GAPS_DATA", "/ibstorage/cam/G-LiHT/data")
 XMIN <- 10
 MIN_FOREST_HA <- 20
 MIN_TYPE_HA   <- 100
 STRATA <- c("dry", "moist", "wet", "montane")
 SLAB   <- c(dry = "Dry", moist = "Moist", wet = "Wet", montane = "Montane", all = "All forest")
 COLS   <- c(dry = "#eda100", moist = "#1baf7a", wet = "#2a78d6", montane = "#8a5cc2", all = "#0b0b0b")
-ZONES  <- c("Subtropical Dry Forest" = "dry", "Subtropical Moist Forest" = "moist",
-            "Subtropical Wet Forest" = "wet", "Subtropical Rain Forest" = "wet",
-            "Lower Montane Wet Forest" = "montane", "Lower Montane Rain Forest" = "montane")
 GRADS  <- c(chm_mean_m = "Pre-storm canopy height (m)", elev_m = "Elevation (m)",
             ppt_mm = "Mean annual rainfall (mm)", slope_deg = "Slope (degrees)",
             maria_gust_mean_ms = "Maria peak gust (m/s)")
@@ -51,9 +36,14 @@ ENV    <- c(chm_m = "Pre-storm canopy height (m)", elev_m = "Elevation (m)", ppt
 FRAC_LABELS <- c("0-10%", "10-20%", "20-30%", "30-40%", ">=40%")
 FRAC_COLS   <- setNames(rev(viridisLite::viridis(5, end = 0.9)), FRAC_LABELS)
 
-dir_in  <- file.path(DATA, "runs", "canopy", "island", RUN, "analysis")
-fits    <- file.path(dir_in, "fits")
-out     <- file.path(DATA, "figures", "agu2026_results")
+out <- Sys.getenv("AGU_FIG_DIR", file.path(Sys.getenv("PR_GAPS_DATA", file.path("..", "data")), "figures", "agu2026_results"))
+bundle <- file.path(out, "data")
+if (!file.exists(file.path(bundle, "meta.csv")))
+  stop("No figure data in ", normalizePath(bundle, mustWork = FALSE), ": run scripts/14a_agu_figure_data.R on the server ",
+       "and unzip agu2026_figure_data.zip there, or set AGU_FIG_DIR")
+rd <- function(name) fread(file.path(bundle, name))
+meta <- rd("meta.csv"); meta <- setNames(meta$value, meta$name)
+cat("figure data: run", meta[["run"]], "commit", meta[["commit"]], "made", meta[["made"]], "\n")
 for (d in c("main", "supplement")) dir.create(file.path(out, d), showWarnings = FALSE, recursive = TRUE)
 theme_talk <- function(base = 14) theme_bw(base) + theme(panel.grid.minor = element_blank(),
   plot.title = element_text(face = "bold"), plot.title.position = "plot", plot.caption.position = "plot",
@@ -74,31 +64,17 @@ save_table <- function(d, name, title, sub = "main", w = 11, h = NULL) {
   invisible(dev.off()); cat("wrote", file.path(sub, paste0(name, "{.png,.csv}")), "\n")
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a
-pick <- function(base) {   # the _gf10 version of an output folder when it exists
-  gf <- file.path(fits, paste0(base, "_gf10"))
-  if (file.exists(file.path(gf, "matched.csv"))) list(dir = gf, gf10 = TRUE) else list(dir = file.path(fits, base), gf10 = FALSE)
-}
 
 ## --- Data -------------------------------------------------------------------
-g <- fread(file.path(dir_in, "gaps_3m.csv"))
-g[, a_ha := footprint_area_m2 * forest_ccap_frac / 1e4]
-g10 <- g[footprint_area_m2 >= XMIN]
-cov_area <- fread(file.path(dir_in, "gap_area.csv"))[threshold_m == 3]
-u10 <- read_unit_gapfrac(dir_in, XMIN)
+u10 <- rd("units.csv")
 units <- u10[stratum %in% STRATA & forest_ccap_ha >= MIN_FOREST_HA]
-
-island <- fread(file.path(dir_in, "island_forest.csv"))
+island <- rd("island_forest.csv")
 isl <- setNames(island$forest_ha, island$stratum)
 
 ## --- 1. Coverage and gap-fraction maps -------------------------------------------
-boundary <- st_read(file.path(DATA, "interim", "boundary", "pr_main_island.gpkg"), quiet = TRUE) |> st_union()
-zones <- st_read(Sys.glob(file.path(DATA, "interim", "covariates", "holdridge", "*.gpkg"))[1], quiet = TRUE)
-zones$stratum <- ZONES[zones$LifeZonesDesc]
-zones <- zones[!is.na(zones$stratum), ] |> st_make_valid()
-zones <- aggregate(zones["stratum"], by = list(s = zones$stratum), FUN = function(x) x[1]) |>
-  st_intersection(boundary)
-env <- fread(file.path(dir_in, "unit_env.csv"))
-tiles <- env[, .(forest_ha = sum(forest_ha), stratum = stratum[which.max(forest_ha)]), by = tile]
+boundary <- st_read(file.path(bundle, "boundary.gpkg"), quiet = TRUE)
+zones <- st_read(file.path(bundle, "zones.gpkg"), quiet = TRUE)
+tiles <- rd("tiles.csv")
 tf <- u10[, .(gap_ha = sum(gap_ha), forest = sum(forest_ccap_ha)), by = tile]
 tiles <- tf[tiles, on = "tile"][, gap_fraction := gap_ha / forest]
 square <- function(t) { e <- as.numeric(sub("E", "", sub("_.*", "", t))) * 1000; n <- as.numeric(sub(".*_N", "", t)) * 1000
@@ -132,8 +108,8 @@ p <- ggplot() + map_base[1] + geom_sf(data = tmap, aes(fill = gap_fraction), col
 save(p, "02_gap_fraction_map", 13, 6.2)
 
 ## --- 2. Gap fraction table and plots ----------------------------------------------
-st <- g10[stratum %in% STRATA, .(gaps = .N, gap_ha = sum(a_ha)), by = stratum]
-st <- cov_area[stratum %in% STRATA, .(stratum, covered_ha = forest_ccap_covered_ha)][st, on = "stratum"]
+st <- rd("strata_gaps.csv")[stratum %in% STRATA]
+st <- rd("covered.csv")[stratum %in% STRATA][st, on = "stratum"]
 st <- rbind(st, st[, .(stratum = "all", covered_ha = sum(covered_ha), gaps = sum(gaps), gap_ha = sum(gap_ha))])
 st[, `:=`(island_ha = isl[stratum], frac = gap_ha / covered_ha)]
 st[stratum == "all", island_ha := sum(isl[STRATA])]
@@ -166,15 +142,8 @@ p <- ggplot(ul, aes(stratum, gap_fraction)) +
                           XMIN, MIN_FOREST_HA)) + theme_talk()
 save(p, "04_gap_fraction_forest_type", 8.5, 5.5)
 
-helmer_names <- local({
-  f <- Sys.glob(file.path(DATA, "interim", "covariates", "helmer_formations", "*class_list*.txt"))
-  if (!length(f)) NULL else { x <- fread(f[1], sep = "\t", quote = ""); setNames(as.character(x$Class_name), x$Class_number) }
-})
-fb <- fread(file.path(dir_in, "forest_bins.csv"))
-hf <- fb[variable == "helmer", .(forest_ha = sum(forest_ha)), by = .(code = bin_lower)]
-hg <- g10[, .(gap_ha = sum(a_ha)), by = .(code = helmer_code)]
-helm <- hg[hf, on = "code"][is.na(gap_ha), gap_ha := 0][forest_ha >= MIN_TYPE_HA]
-helm[, `:=`(frac = gap_ha / forest_ha, name = if (is.null(helmer_names)) as.character(code) else helmer_names[as.character(code)])]
+fb <- rd("forest_bins.csv")
+helm <- rd("helmer.csv")[forest_ha >= MIN_TYPE_HA][, frac := gap_ha / forest_ha]
 fwrite(helm, file.path(out, "main", "05_gap_fraction_helmer.csv"))
 ## Helmer forest formations only; the other classes are C-CAP forest that Helmer maps as
 ## urban, pasture, water etc. (named in the caption).
@@ -220,7 +189,7 @@ p <- ggplot(pe, aes(x, frac, colour = stratum)) +
 save(p, "06_gap_fraction_gradients", 14, 8)
 
 ## --- 3. Alpha by forest type and along gradients --------------------------------
-as <- fread(file.path(fits, "xmin_10", "alpha_stratum.csv"))
+as <- rd("alpha_stratum.csv")
 as[, stratum := factor(stratum, levels = rev(c("all", STRATA)))]
 a_all <- as[stratum == "all", alpha]
 p <- ggplot(as, aes(alpha, stratum, colour = stratum)) +
@@ -233,7 +202,7 @@ p <- ggplot(as, aes(alpha, stratum, colour = stratum)) +
        subtitle = sprintf("3 m gaps ≥ %g m²; larger α = relatively more small gaps", XMIN)) + theme_talk()
 save(p, "07_alpha_forest_type", 8.5, 5)
 
-grad <- pick("gradient_gapfrac_xmin_10"); gm <- fread(file.path(grad$dir, "matched.csv"))
+grad <- list(gf10 = as.logical(meta[["gf10_gradient"]])); gm <- rd("matched_gradient.csv")
 ga <- gm[frac_bin == "all"][, gradient := factor(gradient, levels = names(GRADS), labels = GRADS)]
 p <- ggplot(ga, aes(grad_median, alpha)) +
   geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
@@ -248,7 +217,7 @@ save(p, "08_alpha_gradients", 16, 4.6)
 ## --- 4. Alpha at similar gap fraction ------------------------------------------------
 gfnote <- function(x) if (x$gf10) "units binned by their gap fraction of 3 m gaps ≥ 10 m²" else
   "units binned by their gap fraction of all 3 m gaps (centroid tiles; see README)"
-typ <- pick("gapfrac_xmin_10"); tm <- fread(file.path(typ$dir, "matched.csv"))
+typ <- list(gf10 = as.logical(meta[["gf10_type"]])); tm <- rd("matched_type.csv")
 tm[, `:=`(frac_bin = factor(frac_bin, levels = FRAC_LABELS), stratum = factor(stratum, levels = STRATA))]
 p <- ggplot(tm, aes(frac_bin, alpha, colour = stratum)) +
   geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
@@ -274,7 +243,7 @@ p <- ggplot(gb, aes(grad_median, alpha, colour = frac_bin, group = frac_bin)) +
 save(p, "10_alpha_gradients_matched", 16, 5)
 
 ## --- Supplement: model comparison, fitted CCDF, LFDP validation ----------------------
-cmp <- fread(file.path(fits, "xmin_10", "compare_all.csv"))
+cmp <- rd("compare_all.csv")
 nice <- c(power_law = "Power law", cutoff = "Power law + exponential cutoff", lognormal = "Lognormal",
           weibull = "Weibull", exponential = "Exponential", piecewise = "Piecewise power law (one break)")
 aic <- cmp[order(dAIC), .(Model = nice[model], k, Parameters = gsub(";", ",", params),
@@ -283,12 +252,11 @@ aic <- cmp[order(dAIC), .(Model = nice[model], k, Parameters = gsub(";", ",", pa
 save_table(aic, "S1_model_comparison_aic", sprintf("Gap size-distribution fits: %s 3 m gaps ≥ %g m² (maximum likelihood, discrete)",
                                                    format(cmp$n_tail[1], big.mark = ","), XMIN), sub = "supplement", w = 15)
 
-x <- round(g10$footprint_area_m2); t <- make_tail(x, XMIN, TRUE)
-cc <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
-cc <- cc[unique(c(which(!duplicated(round(log10(x), 2))), .N))]
+cc <- rd("ccdf.csv")
+t <- list(n = as.numeric(meta[["n_tail"]]), lo = as.numeric(meta[["tail_lo"]]))
 par_of <- function(m) { v <- strsplit(cmp[model == m, params], "; ")[[1]]; setNames(as.numeric(sub(".*=", "", v)), sub("=.*", "", v)) }
 ln <- par_of("lognormal"); al <- as[stratum == "all"]
-xs <- exp(seq(log(XMIN), log(max(x)), length.out = 300))
+xs <- exp(seq(log(XMIN), log(max(cc$x)), length.out = 300))
 pl <- function(a) ((xs - 0.5) / t$lo)^(1 - a)
 fit <- data.table(x = xs, pl = pl(al$alpha), lo = pl(al$hi), hi = pl(al$lo),
                   ln = plnorm(xs - 0.5, ln[["meanlog"]], ln[["sdlog"]], lower.tail = FALSE) /
@@ -310,7 +278,7 @@ p <- ggplot(cc, aes(x, p)) +
                        legend.background = element_rect(fill = alpha("white", 0.8)))
 save(p, "S2_ccdf_power_law", 8.5, 6.5, "supplement")
 
-lf <- fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv"))
+lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
 lf[, `:=`(layer = factor(layer, levels = c("q20", "q40"), labels = c("20 m quadrats (n = 400)", "40 m quadrats (n = 96)")),
           damage = factor(damage_metric, levels = c("pct_loss", "balr"), labels = c("Stem loss", "Basal-area loss")))]

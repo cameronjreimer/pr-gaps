@@ -1,0 +1,97 @@
+## ---------------------------------------------------------------------------
+## AGU 2026 talk: the small data bundle behind scripts/14_agu_talk_figures.R (2026-12-01).
+## Run on the server, where the island run lives; copy the bundle to a laptop and run 14 there.
+##
+##   module load R/4.5.2
+##   Rscript scripts/14a_agu_figure_data.R      # from the repo root; about a minute
+##
+## Writes $PR_GAPS_DATA/figures/agu2026_results/data/ (a few MB) and, beside it,
+## agu2026_figure_data.zip holding that folder. Every table is already summarised: no gap
+## lists, rasters or point clouds. Definitions as in 14's header: 3 m gaps, xmin 10 m2.
+##
+##   meta.csv              run, commit, date, xmin, which matched folders were used
+##   island_forest.csv     island C-CAP 2010 forest per stratum (python/island_forest.py)
+##   covered.csv           covered C-CAP forest per stratum (gap_area.csv, 3 m rows)
+##   strata_gaps.csv       per stratum: gaps >= 10 m2 and their in-forest area
+##   units.csv             1 km tile x stratum: forest, gap area and fraction of gaps >= 10 m2
+##                         (R/fits/unit_gapfrac.R)
+##   tiles.csv             per tile: covered forest and its main stratum (unit_env.csv)
+##   helmer.csv            per Helmer code: name, covered forest, gap area of gaps >= 10 m2
+##   forest_bins.csv       per variable x stratum x bin: forest and gap area (forest_bins.py)
+##   alpha_stratum.csv, compare_all.csv           fits/xmin_10 (07)
+##   matched_type.csv, matched_gradient.csv       09 and 11 (the _gf10 versions if present)
+##   ccdf.csv              empirical CCDF of gap sizes >= 10 m2, thinned to ~0.01 log10 steps
+##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
+##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
+## ---------------------------------------------------------------------------
+
+suppressPackageStartupMessages({ library(data.table); library(sf) })
+sf_use_s2(FALSE)
+source(file.path("R", "fits", "size_models.R"))
+source(file.path("R", "fits", "unit_gapfrac.R"))
+
+RUN  <- Sys.getenv("PR_GAPS_ISLAND_RUN", "df81889aa38eecef")
+DATA <- Sys.getenv("PR_GAPS_DATA", "/ibstorage/cam/G-LiHT/data")
+XMIN <- 10
+ZONES <- c("Subtropical Dry Forest" = "dry", "Subtropical Moist Forest" = "moist",
+           "Subtropical Wet Forest" = "wet", "Subtropical Rain Forest" = "wet",
+           "Lower Montane Wet Forest" = "montane", "Lower Montane Rain Forest" = "montane")
+dir_in <- file.path(DATA, "runs", "canopy", "island", RUN, "analysis")
+fits   <- file.path(dir_in, "fits")
+out    <- file.path(DATA, "figures", "agu2026_results", "data")
+dir.create(out, showWarnings = FALSE, recursive = TRUE)
+put <- function(d, name) { fwrite(d, file.path(out, name)); cat(sprintf("%-28s %7d rows\n", name, nrow(d))) }
+pick <- function(base) {
+  gf <- file.path(fits, paste0(base, "_gf10"))
+  if (file.exists(file.path(gf, "matched.csv"))) list(dir = gf, gf10 = TRUE) else list(dir = file.path(fits, base), gf10 = FALSE)
+}
+
+g <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("stratum", "helmer_code", "footprint_area_m2", "forest_ccap_frac"))
+g <- g[footprint_area_m2 >= XMIN][, a_ha := footprint_area_m2 * forest_ccap_frac / 1e4]
+
+put(fread(file.path(dir_in, "island_forest.csv")), "island_forest.csv")
+put(fread(file.path(dir_in, "gap_area.csv"))[threshold_m == 3, .(stratum, covered_ha = forest_ccap_covered_ha)], "covered.csv")
+put(g[, .(gaps = .N, gap_ha = sum(a_ha)), by = stratum], "strata_gaps.csv")
+put(read_unit_gapfrac(dir_in, XMIN)[, .(tile, stratum, forest_ccap_ha, gap_ha, gap_fraction)], "units.csv")
+put(fread(file.path(dir_in, "unit_env.csv"))[, .(forest_ha = sum(forest_ha), stratum = stratum[which.max(forest_ha)]), by = tile],
+    "tiles.csv")
+
+fb <- fread(file.path(dir_in, "forest_bins.csv"))
+nm <- local({
+  f <- Sys.glob(file.path(DATA, "interim", "covariates", "helmer_formations", "*class_list*.txt"))
+  if (!length(f)) NULL else { x <- fread(f[1], sep = "\t", quote = ""); setNames(as.character(x$Class_name), x$Class_number) }
+})
+helm <- g[, .(gap_ha = sum(a_ha)), by = .(code = helmer_code)][fb[variable == "helmer", .(forest_ha = sum(forest_ha)), by = .(code = bin_lower)], on = "code"]
+helm[is.na(gap_ha), gap_ha := 0][, name := if (is.null(nm)) as.character(code) else nm[as.character(code)]]
+put(helm, "helmer.csv")
+put(fb[variable != "helmer"], "forest_bins.csv")
+
+put(fread(file.path(fits, "xmin_10", "alpha_stratum.csv")), "alpha_stratum.csv")
+put(fread(file.path(fits, "xmin_10", "compare_all.csv")), "compare_all.csv")
+typ <- pick("gapfrac_xmin_10"); grad <- pick("gradient_gapfrac_xmin_10")
+put(fread(file.path(typ$dir, "matched.csv")), "matched_type.csv")
+put(fread(file.path(grad$dir, "matched.csv")), "matched_gradient.csv")
+
+t <- make_tail(round(g$footprint_area_m2), XMIN, TRUE)
+cc <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
+put(cc[unique(c(which(!duplicated(round(log10(x), 2))), .N))], "ccdf.csv")
+put(fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv")), "lfdp_quadrat_fit_stats.csv")
+
+commit <- tryCatch(system("git rev-parse --short HEAD", intern = TRUE), error = function(e) NA_character_)
+put(data.table(name = c("run", "commit", "made", "xmin", "n_tail", "tail_lo", "gf10_type", "gf10_gradient"),
+               value = c(RUN, commit, format(Sys.time(), "%Y-%m-%d %H:%M"), XMIN, t$n, t$lo, typ$gf10, grad$gf10)), "meta.csv")
+
+boundary <- st_read(file.path(DATA, "interim", "boundary", "pr_main_island.gpkg"), quiet = TRUE) |> st_union() |>
+  st_simplify(dTolerance = 20)
+zones <- st_read(Sys.glob(file.path(DATA, "interim", "covariates", "holdridge", "*.gpkg"))[1], quiet = TRUE)
+zones$stratum <- ZONES[zones$LifeZonesDesc]
+zones <- zones[!is.na(zones$stratum), ] |> st_make_valid()
+zones <- aggregate(zones["stratum"], by = list(s = zones$stratum), FUN = function(x) x[1])
+zones <- suppressWarnings(st_intersection(zones, boundary)) |> st_simplify(dTolerance = 20)
+st_write(st_sf(geometry = boundary), file.path(out, "boundary.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+st_write(zones[, "s"], file.path(out, "zones.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+
+zip_path <- file.path(dirname(out), "agu2026_figure_data.zip")
+unlink(zip_path)
+old <- setwd(dirname(out)); utils::zip(zip_path, "data", flags = "-rq9X"); setwd(old)
+cat(sprintf("bundle: %s (%.1f MB zipped)\n", out, file.size(zip_path) / 1e6))
