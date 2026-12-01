@@ -24,11 +24,15 @@
 
 suppressPackageStartupMessages({ library(data.table); library(ggplot2); library(expint); library(splines) })
 source(file.path("R", "fits", "size_models.R"))
+source(file.path("R", "fits", "unit_gapfrac.R"))
 
 RUN    <- Sys.getenv("PR_GAPS_ISLAND_RUN", "df81889aa38eecef")
 DATA   <- Sys.getenv("PR_GAPS_DATA", "/ibstorage/cam/G-LiHT/data")
 XMIN   <- as.numeric(Sys.getenv("AGU_XMIN", "10"))
 N_BOOT <- as.integer(Sys.getenv("AGU_N_BOOT", "200"))
+## AGU_GAPFRAC_MIN_M2: unit gap fraction counts only gaps >= this footprint (default 0 = all);
+## > 0 adds "_gf<v>" to the output folder (R/fits/unit_gapfrac.R).
+GF_MIN <- as.numeric(Sys.getenv("AGU_GAPFRAC_MIN_M2", "0"))
 MIN_FOREST_HA <- 20
 MIN_TAIL      <- 100
 FRAC_BREAKS   <- c(0, 0.1, 0.2, 0.3, 0.4, Inf)
@@ -37,12 +41,12 @@ COLS   <- c(dry = "#eda100", moist = "#1baf7a", wet = "#2a78d6", montane = "#8a5
 set.seed(20170920)
 
 dir_in  <- file.path(DATA, "runs", "canopy", "island", RUN, "analysis")
-dir_out <- file.path(dir_in, "fits", paste0("gapfrac_xmin_", XMIN))
+dir_out <- file.path(dir_in, "fits", paste0("gapfrac_xmin_", XMIN, if (GF_MIN > 0) paste0("_gf", GF_MIN) else ""))
 dir.create(dir_out, showWarnings = FALSE, recursive = TRUE)
 
 g <- fread(file.path(dir_in, "gaps_3m.csv"))[stratum %in% STRATA]
 g[, size := round(footprint_area_m2)]
-u <- fread(file.path(dir_in, "tile_gapfrac_3m.csv"))[stratum %in% STRATA & forest_ccap_ha >= MIN_FOREST_HA]
+u <- read_unit_gapfrac(dir_in, GF_MIN)[stratum %in% STRATA & forest_ccap_ha >= MIN_FOREST_HA]
 
 alpha_of <- function(sizes) {
   t <- make_tail(sizes, XMIN, TRUE)
