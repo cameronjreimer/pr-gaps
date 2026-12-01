@@ -84,6 +84,22 @@ def bin_lower(name, index):
     return lo + index * width
 
 
+def write_empty(out, tile):
+    """A tile with no covered C-CAP forest: empty tables, so combine and status still count it."""
+    gaps = [f"gap_{island_gaps.label(t)}" for t in THRESHOLDS]
+    pd.DataFrame({c: pd.Series(dtype="int64") for c in ["forest", *gaps, "bin_lower"]}).assign(
+        stratum=pd.Series(dtype="object"), variable=pd.Series(dtype="object")
+    ).to_parquet(out / f"{tile}.parquet", index=False)
+    sums = [f"{n}_{k}" for n in BINS for k in ("sum", "n")]
+    pd.DataFrame({c: pd.Series(dtype="float64") for c in ["forest", *gaps, *sums]}).assign(
+        tile=pd.Series(dtype="object"), stratum=pd.Series(dtype="object")
+    ).to_parquet(out / f"{tile}_units.parquet", index=False)
+    canopy.write_json(out / f"{tile}.json", {"tile": tile, "forest_columns": 0,
+                                             "gap_columns": {g: 0 for g in gaps},
+                                             "commit": gc.commit(), "version": VERSION})
+    canopy.stamp(f"{tile}: no covered C-CAP forest")
+
+
 def tile_counts(tile):
     import rasterio
     from pyproj import Transformer
@@ -101,12 +117,16 @@ def tile_counts(tile):
     keys = ix * 2**32 + iy
     covered = np.isin(keys, island_gaps.covered_keys(root, tile, plan))
     ix, iy, rank, keys = ix[covered], iy[covered], rank[covered], keys[covered]
+    if not len(ix):
+        return write_empty(out, tile)
 
     to_area = Transformer.from_crs(plan_units.UNIT_CRS, area.CRS_AREA, always_xy=True)
     ax, ay = to_area.transform(ix + 0.5, iy + 0.5)
     ax, ay = np.asarray(ax), np.asarray(ay)
     forest = np.isin(gc.sample_window(area.one("ccap", "*_32161.tif"), ax, ay), area.CCAP_FOREST)
     ix, iy, rank, keys, ax, ay = (a[forest] for a in (ix, iy, rank, keys, ax, ay))
+    if not len(ix):
+        return write_empty(out, tile)
 
     zones, zone_names = area.zone_grid()
     stratum = np.array([STRATA.get(zone_names[z], "other") for z in range(len(zone_names))])[zones.sample(ax, ay)]
