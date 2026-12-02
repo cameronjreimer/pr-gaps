@@ -20,6 +20,8 @@
 ##   forest_bins.csv       per variable x stratum x bin: forest and gap area (forest_bins.py)
 ##   alpha_stratum.csv, compare_all.csv           fits/xmin_10 (07)
 ##   matched_type.csv, matched_gradient.csv       09 and 11 (the _gf10 versions if present)
+##   alpha_units.csv       per unit alpha (>= 100 gaps) and the gap fraction 09 bins it by
+##   alpha_gradient_stratum.csv                   15: alpha per gradient quintile per stratum
 ##   ccdf.csv              empirical CCDF of gap sizes >= 10 m2, thinned to ~0.01 log10 steps
 ##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
 ##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
@@ -71,6 +73,8 @@ put(fread(file.path(fits, "xmin_10", "compare_all.csv")), "compare_all.csv")
 typ <- pick("gapfrac_xmin_10"); grad <- pick("gradient_gapfrac_xmin_10")
 put(fread(file.path(typ$dir, "matched.csv")), "matched_type.csv")
 put(fread(file.path(grad$dir, "matched.csv")), "matched_gradient.csv")
+put(fread(file.path(typ$dir, "units.csv")), "alpha_units.csv")
+put(fread(file.path(fits, "gradient_stratum_xmin_10", "alpha.csv")), "alpha_gradient_stratum.csv")
 
 t <- make_tail(round(g$footprint_area_m2), XMIN, TRUE)
 cc <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
