@@ -55,7 +55,9 @@ CHANGE_CMAP = mpl.colors.LinearSegmentedColormap.from_list(
 
 def style():
     mpl.rcParams.update({
-        "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
+        # transparent so figures sit on the slide background (titles live in the deck as text)
+        "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none",
+        "savefig.transparent": True,
         "font.family": "sans-serif",
         "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
         "font.size": 14, "axes.titlesize": 16, "axes.labelsize": 14,

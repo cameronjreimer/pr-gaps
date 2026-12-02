@@ -73,7 +73,7 @@ h = [plt.Line2D([], [], marker="o", ls="", color=UNCHANGED, ms=7, label=f"2017 r
      plt.Line2D([], [], marker="o", ls="", color=POST_GREY, ms=5, label="2018 return"),
      plt.Line2D([], [], color="#3d3c39", lw=1.2, label="distance to nearest 2018 return")]
 ax.legend(handles=h, loc="upper left", bbox_to_anchor=(0, -0.02), ncol=2, fontsize=11)
-ax.set_title("C2C: for every 2017 return, how far is the nearest 2018 return?", fontsize=14)
+# ax.set_title("C2C: for every 2017 return, how far is the nearest 2018 return?", fontsize=14)
 save(fig, "fig1a_c2c_schematic")
 
 # ---------------------------------------------------------------- 1b real transect
@@ -108,6 +108,6 @@ cb.outline.set_visible(False)
 h = [plt.Line2D([], [], marker="o", ls="", color=UNCHANGED, ms=6, label=f"2017, C2C < {T_OBJ:g} m"),
      plt.Line2D([], [], marker="o", ls="", color=POST_GREY, ms=6, label="2018 (post-Maria)")]
 ax.legend(handles=h, loc="upper left", ncol=2, fontsize=12, bbox_to_anchor=(0, 1.0))
-ax.set_title("LFDP transect, 5 m wide: March 2017 returns coloured by distance to the April 2018 cloud",
-             fontsize=15)
+# ax.set_title("LFDP transect, 5 m wide: March 2017 returns coloured by distance to the April 2018 cloud",
+#              fontsize=15)
 save(fig, "fig1b_c2c_transect")

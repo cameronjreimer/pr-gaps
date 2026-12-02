@@ -36,7 +36,7 @@ def table(name, title, cols, rows, note):
             ax.text(1.1 + j + 0.5, y, ("✓  " if ok else "✗  ") + txt, ha="center", va="center",
                     fontsize=14, color=PASS_FG if ok else FAIL_FG, fontweight="bold",
                     fontfamily=["DejaVu Sans"])
-    ax.set_title(title, loc="left", fontsize=17, pad=4)
+    # ax.set_title(title, loc="left", fontsize=17, pad=4)
     ax.text(0.05, nr + 0.7, note, fontsize=11, color=INK2, va="center")
     save(fig, name)
 

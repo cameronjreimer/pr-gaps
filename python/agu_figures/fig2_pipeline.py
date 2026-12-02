@@ -79,7 +79,8 @@ def panel(ax, step):
         col = np.c_[gap_colors(gv.object_id.to_numpy()), np.ones(len(gv))]
         cubes(ax, ijk, col)
     frame(ax)
-    ax.set_title(TITLES[step], fontsize=15, loc="left", pad=-4)
+    # step labels are text in the slide deck:
+    # ax.set_title(TITLES[step], fontsize=15, loc="left", pad=-4)
 
 
 fig = plt.figure(figsize=(18, 4.8))

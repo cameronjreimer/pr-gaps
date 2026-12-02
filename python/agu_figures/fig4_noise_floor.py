@@ -44,6 +44,6 @@ ax.set_xticks([0.01, 0.1, 1, 2, 3, 5, 10, 30], ["0.01", "0.1", "1", "2", "3", "5
 ax.set_xlabel("C2C distance, 2017 return → nearest 2018 return (m, log scale)")
 ax.set_ylabel("% of returns per bin")
 ax.legend(loc="upper left", fontsize=12)
-ax.set_title("Thresholds start above the distance that unchanged ground already shows", pad=22)
+# ax.set_title("Thresholds start above the distance that unchanged ground already shows", pad=22)
 save(fig, "fig4_noise_floor")
 print("ground p50/p90/p99", np.percentile(ground, [50, 90, 99]))

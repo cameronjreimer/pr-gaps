@@ -36,10 +36,10 @@ ax.voxels(filled, facecolors=ORANGE, edgecolor=(1, 1, 1, 0.35), linewidth=0.3)
 ax.view_init(24, -62)
 ax.set_box_aspect((nx, ny, nz), zoom=1.7)
 ax.set_axis_off()
-ax.set_title(f"One 3 m gap: {row.voxel_volume_m3:,.0f} m³ of canopy lost "
-             f"({row.footprint_area_m2:,.0f} m² footprint, {row.mean_hag_m:.0f} m mean height)",
-             fontsize=15, loc="left")
-fig.text(0.13, 0.08, "orange: 1 m voxels of the gap    grey: April 2018 returns (what survived)",
-         fontsize=12, color="#52514e")
+# ax.set_title(f"One 3 m gap: {row.voxel_volume_m3:,.0f} m³ of canopy lost "
+#              f"({row.footprint_area_m2:,.0f} m² footprint, {row.mean_hag_m:.0f} m mean height)",
+#              fontsize=15, loc="left")
+# fig.text(0.13, 0.08, "orange: 1 m voxels of the gap    grey: April 2018 returns (what survived)",
+#          fontsize=12, color="#52514e")
 save(fig, "extra_gap3d")
 print("gap", gid, row.voxel_volume_m3)

@@ -48,9 +48,14 @@ for (d in c("main", "supplement")) dir.create(file.path(out, d), showWarnings = 
 theme_talk <- function(base = 14) theme_bw(base) + theme(panel.grid.minor = element_blank(),
   plot.title = element_text(face = "bold"), plot.title.position = "plot", plot.caption.position = "plot",
   plot.caption = element_text(colour = "grey40", hjust = 0), plot.subtitle = element_text(colour = "grey30"),
-  strip.background = element_rect(fill = "grey95", colour = NA), strip.text = element_text(face = "bold"))
+  strip.background = element_rect(fill = "grey95", colour = NA), strip.text = element_text(face = "bold"),
+  ## transparent so the figures sit on the slide background (titles live in the deck as text)
+  plot.background = element_rect(fill = "transparent", colour = NA),
+  panel.background = element_rect(fill = "transparent", colour = NA),
+  legend.background = element_rect(fill = "transparent", colour = NA),
+  legend.key = element_rect(fill = "transparent", colour = NA))
 save <- function(p, name, w, h, sub = "main") {
-  ggsave(file.path(out, sub, paste0(name, ".png")), p, width = w, height = h, dpi = 250, bg = "white")
+  ggsave(file.path(out, sub, paste0(name, ".png")), p, width = w, height = h, dpi = 250, bg = "transparent")
   cat("wrote", file.path(sub, paste0(name, ".png")), "\n")
 }
 save_table <- function(d, name, title, sub = "main", w = 11, h = NULL) {
@@ -59,8 +64,10 @@ save_table <- function(d, name, title, sub = "main", w = 11, h = NULL) {
          core = list(fg_params = list(hjust = 1, x = 0.95)), colhead = list(fg_params = list(fontface = "bold"))))
   tg <- gtable::gtable_add_grob(tg, segmentsGrob(y0 = 0, y1 = 0, gp = gpar(lwd = 1.5)), t = 1, l = 1, r = ncol(tg))
   h <- h %||% (0.42 * (nrow(d) + 1) + 1)
-  png(file.path(out, sub, paste0(name, ".png")), width = w, height = h, units = "in", res = 250)
-  grid.draw(arrangeGrob(tg, top = textGrob(title, gp = gpar(fontsize = 15, fontface = "bold"))))
+  png(file.path(out, sub, paste0(name, ".png")), width = w, height = h, units = "in", res = 250, bg = "transparent")
+  ## title moved to the slide deck as text:
+  # grid.draw(arrangeGrob(tg, top = textGrob(title, gp = gpar(fontsize = 15, fontface = "bold"))))
+  grid.draw(tg)
   invisible(dev.off()); cat("wrote", file.path(sub, paste0(name, "{.png,.csv}")), "\n")
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a
@@ -84,27 +91,36 @@ km <- function(b) b / 1000
 map_base <- list(geom_sf(data = boundary, fill = "grey97", colour = "grey55", linewidth = 0.3),
                  coord_sf(datum = NA, expand = FALSE), theme_void(14),
                  theme(plot.title = element_text(face = "bold"), plot.subtitle = element_text(colour = "grey30"),
-                       legend.position = "bottom"))
+                       legend.position = "bottom",
+                       plot.background = element_rect(fill = "transparent", colour = NA)))
+## 01a: all repeat coverage in one colour (first data slide); 01b: the same tiles by forest type
+p <- ggplot() + map_base[1:1] +
+  geom_sf(data = tiles_sf, fill = "#B8431B", colour = NA) +
+  map_base[-1]
+  # labs(title = "Repeat G-LiHT lidar across Hurricane Maria: March 2017 → April–May 2018",
+  #      subtitle = sprintf("%s 1 km tiles with C-CAP forest covered by both flights", format(nrow(tiles), big.mark = ",")))
+save(p, "01a_coverage_map", 13, 5.6)
+
 p <- ggplot() + map_base[1:1] +
   geom_sf(data = zones, aes(fill = s), colour = NA, alpha = 0.22) +
   geom_sf(data = boundary, fill = NA, colour = "grey55", linewidth = 0.3) +
   geom_sf(data = tiles_sf, aes(fill = stratum), colour = NA) +
   scale_fill_manual(values = c(COLS[STRATA], other = "grey55"), labels = c(SLAB[STRATA], other = "Other"),
                     breaks = c(STRATA, "other"), name = NULL) +
-  map_base[-1] +
-  labs(title = "Repeat G-LiHT lidar across Hurricane Maria: March 2017 → April–May 2018",
-       subtitle = sprintf("%s 1 km tiles with C-CAP forest covered by both flights: %s ha (%.1f%% of the island's %s ha of forest).\nPale fill = Holdridge forest type; solid = analysed tiles, coloured by their main forest type.",
-                          format(nrow(tiles), big.mark = ","), format(round(sum(tiles$forest_ha)), big.mark = ","),
-                          100 * sum(tiles$forest_ha) / isl[["all"]], format(round(isl[["all"]]), big.mark = ",")))
-save(p, "01_coverage_map", 13, 6.2)
+  map_base[-1]
+  # labs(title = "Repeat G-LiHT lidar across Hurricane Maria: March 2017 → April–May 2018",
+  #      subtitle = sprintf("%s 1 km tiles with C-CAP forest covered by both flights: %s ha (%.1f%% of the island's %s ha of forest).\nPale fill = Holdridge forest type; solid = analysed tiles, coloured by their main forest type.",
+  #                         format(nrow(tiles), big.mark = ","), format(round(sum(tiles$forest_ha)), big.mark = ","),
+  #                         100 * sum(tiles$forest_ha) / isl[["all"]], format(round(isl[["all"]]), big.mark = ",")))
+save(p, "01b_coverage_forest_type", 13, 6)
 
 tmap <- tiles_sf[tiles_sf$forest >= MIN_FOREST_HA, ]
 p <- ggplot() + map_base[1] + geom_sf(data = tmap, aes(fill = gap_fraction), colour = NA) +
   scale_fill_viridis_c(option = "inferno", direction = -1, labels = scales::percent, limits = c(0, NA),
-                       name = "Gap fraction", guide = guide_colourbar(barwidth = 15)) + map_base[-1] +
-  labs(title = "Canopy gap fraction after Hurricane Maria",
-       subtitle = sprintf("3 m gaps ≥ %g m² as a share of covered C-CAP forest; %s tiles with ≥ %d ha of forest",
-                          XMIN, format(nrow(tmap), big.mark = ","), MIN_FOREST_HA))
+                       name = "Gap fraction", guide = guide_colourbar(barwidth = 15)) + map_base[-1]
+  # labs(title = "Canopy gap fraction after Hurricane Maria",
+  #      subtitle = sprintf("3 m gaps ≥ %g m² as a share of covered C-CAP forest; %s tiles with ≥ %d ha of forest",
+  #                         XMIN, format(nrow(tmap), big.mark = ","), MIN_FOREST_HA))
 save(p, "02_gap_fraction_map", 13, 6.2)
 
 ## --- 2. Gap fraction table and plots ----------------------------------------------
@@ -137,9 +153,10 @@ p <- ggplot(ul, aes(stratum, gap_fraction)) +
   geom_point(data = sd, aes(y = frac, colour = stratum), shape = 18, size = 5) +
   scale_fill_manual(values = COLS, guide = "none") + scale_colour_manual(values = COLS, guide = "none") +
   scale_x_discrete(labels = SLAB) + scale_y_continuous(labels = scales::percent) +
-  labs(x = NULL, y = "Gap fraction of covered forest", title = "Gap fraction by forest type",
-       subtitle = sprintf("3 m gaps ≥ %g m²\nDiamond = all covered forest; boxes = 1 km tiles (≥ %d ha of forest)",
-                          XMIN, MIN_FOREST_HA)) + theme_talk()
+  labs(x = NULL, y = "Gap fraction of covered forest") + theme_talk()
+  # labs(title = "Gap fraction by forest type",
+  #      subtitle = sprintf("3 m gaps ≥ %g m²\nDiamond = all covered forest; boxes = 1 km tiles (≥ %d ha of forest)",
+  #                         XMIN, MIN_FOREST_HA))
 save(p, "04_gap_fraction_forest_type", 8.5, 5.5)
 
 fb <- rd("forest_bins.csv")
@@ -155,12 +172,13 @@ helm[, label := factor(label, levels = label[order(frac)])]
 p <- ggplot(helm, aes(frac, label)) + geom_col(fill = "grey30", width = 0.7) +
   geom_text(aes(label = sprintf(" %.0f%%", 100 * frac)), hjust = 0, size = 4) +
   scale_x_continuous(labels = scales::percent, expand = expansion(mult = c(0, 0.1))) +
-  labs(x = "Gap fraction of covered forest", y = NULL, title = "Gap fraction by Helmer forest formation",
-       subtitle = sprintf("3 m gaps ≥ %g m²; formations with ≥ %d ha of covered C-CAP forest", XMIN, MIN_TYPE_HA),
-       caption = stringr::str_wrap(sprintf("Not shown: C-CAP forest that Helmer maps as other classes (%s ha; gap fraction %.0f%%): %s.",
-                   format(round(sum(dropped$forest_ha)), big.mark = ","), 100 * sum(dropped$gap_ha) / sum(dropped$forest_ha),
-                   paste(dropped[order(-forest_ha), name], collapse = "; ")), 140)) + theme_talk(13)
-save(p, "05_gap_fraction_helmer", 12, 0.55 * nrow(helm) + 2.8)
+  labs(x = "Gap fraction of covered forest", y = NULL) + theme_talk(13)
+  # labs(title = "Gap fraction by Helmer forest formation",
+  #      subtitle = sprintf("3 m gaps ≥ %g m²; formations with ≥ %d ha of covered C-CAP forest", XMIN, MIN_TYPE_HA),
+  #      caption = stringr::str_wrap(sprintf("Not shown: C-CAP forest that Helmer maps as other classes (%s ha; gap fraction %.0f%%): %s.",
+  #                  format(round(sum(dropped$forest_ha)), big.mark = ","), 100 * sum(dropped$gap_ha) / sum(dropped$forest_ha),
+  #                  paste(dropped[order(-forest_ha), name], collapse = "; ")), 140))
+save(p, "05_gap_fraction_helmer", 12, 0.55 * nrow(helm) + 1.2)
 
 N_BINS <- 20
 envb <- rbindlist(lapply(names(ENV), function(v) {
@@ -183,10 +201,11 @@ p <- ggplot(pe, aes(x, frac, colour = stratum)) +
   scale_colour_manual(values = COLS, labels = SLAB, name = NULL) +
   scale_linewidth_manual(values = c(`FALSE` = 0.6, `TRUE` = 1.3), guide = "none") +
   scale_size_area(max_size = 2.5, guide = "none") + scale_y_continuous(labels = scales::percent) +
-  labs(x = NULL, y = "Gap fraction of covered forest", title = "Gap fraction along environmental gradients",
-       subtitle = "Every covered C-CAP forest pixel, 20 bins of equal forest area per variable. Counts all 3 m gaps (gaps < 10 m² are 4–7% of gap area).") +
+  labs(x = NULL, y = "Gap fraction of covered forest") +
+  # labs(title = "Gap fraction along environmental gradients",
+  #      subtitle = "Every covered C-CAP forest pixel, 20 bins of equal forest area per variable. Counts all 3 m gaps (gaps < 10 m² are 4–7% of gap area).") +
   theme_talk() + theme(legend.position = "bottom")
-save(p, "06_gap_fraction_gradients", 14, 8)
+save(p, "06_gap_fraction_gradients", 14, 7.4)
 
 ## --- 3. Alpha by forest type and along gradients --------------------------------
 as <- rd("alpha_stratum.csv")
@@ -197,10 +216,10 @@ p <- ggplot(as, aes(alpha, stratum, colour = stratum)) +
   geom_pointrange(aes(xmin = lo, xmax = hi), size = 0.8, linewidth = 1) +
   geom_text(aes(label = sprintf("%s gaps", format(n_tail, big.mark = ","))), vjust = -1.3, size = 3.6, colour = "grey30") +
   scale_colour_manual(values = COLS, guide = "none") + scale_y_discrete(labels = SLAB) +
-  labs(x = expression("Power-law exponent " * alpha * " (95% tile bootstrap)"), y = NULL,
-       title = "Gap size-frequency exponent by forest type",
-       subtitle = sprintf("3 m gaps ≥ %g m²; larger α = relatively more small gaps", XMIN)) + theme_talk()
-save(p, "07_alpha_forest_type", 8.5, 5)
+  labs(x = expression("Power-law exponent " * alpha * " (95% tile bootstrap)"), y = NULL) + theme_talk()
+  # labs(title = "Gap size-frequency exponent by forest type",
+  #      subtitle = sprintf("3 m gaps ≥ %g m²; larger α = relatively more small gaps", XMIN))
+save(p, "07_alpha_forest_type", 8.5, 4.5)
 
 grad <- list(gf10 = as.logical(meta[["gf10_gradient"]])); gm <- rd("matched_gradient.csv")
 ga <- gm[frac_bin == "all"][, gradient := factor(gradient, levels = names(GRADS), labels = GRADS)]
@@ -208,11 +227,11 @@ p <- ggplot(ga, aes(grad_median, alpha)) +
   geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
   geom_line(linewidth = 0.8) + geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.5) +
   facet_wrap(~gradient, scales = "free_x", nrow = 1) +
-  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)"),
-       title = "Gap size-frequency exponent along environmental gradients",
-       subtitle = sprintf("3 m gaps ≥ %g m² in 1 km tile x forest-type units with ≥ %d ha of forest; dotted = island α",
-                          XMIN, MIN_FOREST_HA)) + theme_talk(13)
-save(p, "08_alpha_gradients", 16, 4.6)
+  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)")) + theme_talk(13)
+  # labs(title = "Gap size-frequency exponent along environmental gradients",
+  #      subtitle = sprintf("3 m gaps ≥ %g m² in 1 km tile x forest-type units with ≥ %d ha of forest; dotted = island α",
+  #                         XMIN, MIN_FOREST_HA))
+save(p, "08_alpha_gradients", 16, 4.2)
 
 ## --- 4. Alpha at similar gap fraction ------------------------------------------------
 gfnote <- function(x) if (x$gf10) "units binned by their gap fraction of 3 m gaps ≥ 10 m²" else
@@ -223,11 +242,11 @@ p <- ggplot(tm, aes(frac_bin, alpha, colour = stratum)) +
   geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
   geom_pointrange(aes(ymin = lo, ymax = hi), position = position_dodge(width = 0.6), size = 0.6, linewidth = 0.9) +
   scale_colour_manual(values = COLS, labels = SLAB, name = NULL) +
-  labs(x = "Gap fraction of the 1 km tile x forest-type unit", y = expression(alpha * " (95% tile bootstrap)"),
-       title = "Gap size-frequency exponent by forest type at similar gap fraction",
-       subtitle = sprintf("3 m gaps ≥ %g m² pooled over units in each bin (≥ 5 tiles, ≥ 500 gaps)\n%s", XMIN, gfnote(typ))) +
+  labs(x = "Gap fraction of the 1 km tile x forest-type unit", y = expression(alpha * " (95% tile bootstrap)")) +
+  # labs(title = "Gap size-frequency exponent by forest type at similar gap fraction",
+  #      subtitle = sprintf("3 m gaps ≥ %g m² pooled over units in each bin (≥ 5 tiles, ≥ 500 gaps)\n%s", XMIN, gfnote(typ))) +
   theme_talk() + theme(legend.position = "right")
-save(p, "09_alpha_forest_type_matched", 11, 5.5)
+save(p, "09_alpha_forest_type_matched", 11, 4.8)
 
 gb <- gm[frac_bin != "all"][, `:=`(frac_bin = factor(frac_bin, levels = FRAC_LABELS),
                                      gradient = factor(gradient, levels = names(GRADS), labels = GRADS))]
@@ -236,11 +255,11 @@ p <- ggplot(gb, aes(grad_median, alpha, colour = frac_bin, group = frac_bin)) +
   geom_line(data = ga, aes(group = 1), colour = "grey40", linetype = 2, linewidth = 0.6) +
   facet_wrap(~gradient, scales = "free_x", nrow = 1) +
   scale_colour_manual(values = FRAC_COLS, name = "Unit gap\nfraction") +
-  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)"),
-       title = "Gap size-frequency exponent along gradients at similar gap fraction",
-       subtitle = sprintf("3 m gaps ≥ %g m²; cells need ≥ 5 tiles and ≥ 500 gaps; dashed = all units\n%s", XMIN, gfnote(grad))) +
+  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)")) +
+  # labs(title = "Gap size-frequency exponent along gradients at similar gap fraction",
+  #      subtitle = sprintf("3 m gaps ≥ %g m²; cells need ≥ 5 tiles and ≥ 500 gaps; dashed = all units\n%s", XMIN, gfnote(grad))) +
   theme_talk(13)
-save(p, "10_alpha_gradients_matched", 16, 5)
+save(p, "10_alpha_gradients_matched", 16, 4.4)
 
 ## --- Supplement: model comparison, fitted CCDF, LFDP validation ----------------------
 cmp <- rd("compare_all.csv")
@@ -271,12 +290,11 @@ p <- ggplot(cc, aes(x, p)) +
   scale_colour_manual(values = c(power = "#2a78d6", lnorm = "#1baf7a"), name = NULL,
     labels = c(power = sprintf("Power law, α = %.3f [%.3f–%.3f]", al$alpha, al$lo, al$hi),
                lnorm = sprintf("Lognormal (best AIC), μ = %.2f, σ = %.2f", ln[["meanlog"]], ln[["sdlog"]]))) +
-  labs(title = "Gap size distribution with power-law fit",
-       subtitle = sprintf("%s 3 m gaps ≥ %g m²; band = 95%% tile-bootstrap interval of α (1,656 tiles)",
-                          format(t$n, big.mark = ","), XMIN)) +
-  theme_talk() + theme(legend.position = c(0.02, 0.04), legend.justification = c(0, 0),
-                       legend.background = element_rect(fill = alpha("white", 0.8)))
-save(p, "S2_ccdf_power_law", 8.5, 6.5, "supplement")
+  # labs(title = "Gap size distribution with power-law fit",
+  #      subtitle = sprintf("%s 3 m gaps ≥ %g m²; band = 95%% tile-bootstrap interval of α (1,656 tiles)",
+  #                         format(t$n, big.mark = ","), XMIN)) +
+  theme_talk() + theme(legend.position = c(0.02, 0.04), legend.justification = c(0, 0))
+save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 
 lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
@@ -287,11 +305,11 @@ p <- ggplot(lf, aes(threshold_m, r2, colour = damage)) +
   geom_line(linewidth = 1) + geom_point(size = 2.5) + facet_wrap(~layer) +
   scale_colour_manual(values = c("Stem loss" = "#2a78d6", "Basal-area loss" = "#eb6834"), name = NULL) +
   scale_x_continuous(breaks = c(1, 1.5, 2, 3, 4, 5, 8)) +
-  labs(x = "Gap height threshold (m)", y = expression(R^2 * " of census damage ~ gap area"),
-       title = "C2C gaps against the post-Maria census at LFDP",
-       subtitle = "Luquillo Forest Dynamics Plot + 50 m (25 ha), EV1 5 Mar 2017 → 25 Apr 2018\n4,019 stems ≥ 20 cm DBH; 26-connected gaps of every size; shaded = 3 m") +
+  labs(x = "Gap height threshold (m)", y = expression(R^2 * " of census damage ~ gap area")) +
+  # labs(title = "C2C gaps against the post-Maria census at LFDP",
+  #      subtitle = "Luquillo Forest Dynamics Plot + 50 m (25 ha), EV1 5 Mar 2017 → 25 Apr 2018\n4,019 stems ≥ 20 cm DBH; 26-connected gaps of every size; shaded = 3 m") +
   theme_talk() + theme(legend.position = "bottom")
-save(p, "S3_lfdp_validation_r2", 11, 5.5, "supplement")
+save(p, "S3_lfdp_validation_r2", 11, 5, "supplement")
 v3 <- lf[threshold_m == 3][order(layer, damage), .(Quadrats = as.character(layer), Damage = as.character(damage), n,
           R2 = sprintf("%.2f", r2), Slope = sprintf("%.2f", slope), Intercept = sprintf("%.1f", intercept),
           `Pearson r` = sprintf("%.2f", pearson_r), `Spearman ρ` = sprintf("%.2f", spearman_rho),

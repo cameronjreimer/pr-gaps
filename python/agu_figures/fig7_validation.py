@@ -32,10 +32,10 @@ for ax, t in zip(axes, (2.0, 3.0, 5.0)):
     ax.set_xlabel("Lidar gap area (% of quadrat)")
     ax.grid(True)
 axes[0].set_ylabel("Census stem loss (%)")
-fig.suptitle(f"40 m census quadrats (n = {len(d)}): lidar gap area tracks stem loss",
-             x=0.06, ha="left", fontweight="bold", fontsize=17)
-fig.text(0.06, -0.01, "dashed: 1:1    solid: least-squares fit    LFDP post-Maria census, 26-connected gaps",
-         color=INK2, fontsize=12)
+# fig.suptitle(f"40 m census quadrats (n = {len(d)}): lidar gap area tracks stem loss",
+#              x=0.06, ha="left", fontweight="bold", fontsize=17)
+# fig.text(0.06, -0.01, "dashed: 1:1    solid: least-squares fit    LFDP post-Maria census, 26-connected gaps",
+#          color=INK2, fontsize=12)
 save(fig, "fig7a_quadrat_scatter")
 
 # --- 7b: R^2 vs threshold, both damage metrics, 90% of best
@@ -57,5 +57,5 @@ ax.set_ylim(0, 0.65)
 ax.set_xlabel("C2C threshold T (m)")
 ax.set_ylabel("R², gap area vs census loss")
 ax.grid(axis="y", alpha=0.5)
-ax.set_title("Field agreement peaks at 2–3 m (40 m quadrats)")
+# ax.set_title("Field agreement peaks at 2–3 m (40 m quadrats)")
 save(fig, "fig7b_r2_by_threshold")

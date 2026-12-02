@@ -51,6 +51,6 @@ h = [mpl.patches.Patch(color=ORANGE, alpha=0.4, label=f"Damage extent, T = {T_EX
      mpl.lines.Line2D([], [], color=INK2, lw=1.2, ls="--", label="50 m buffer (study area)"),
      mpl.patches.Patch(color="#6f6e69", label="Background: March 2017 canopy height (darker = taller)")]
 ax.legend(handles=h, loc="upper left", bbox_to_anchor=(0, 0), fontsize=12)
-ax.set_title("Two products from one set of distances", fontsize=17)
+# ax.set_title("Two products from one set of distances", fontsize=17)
 
 save(fig, "fig3_lfdp_map")
