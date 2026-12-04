@@ -35,6 +35,8 @@
 ##   alpha_units_scales.csv  per unit (1 km tile x forest type, >= 20 ha forest): power-law
 ##                         alpha at each S4 xmin (branch, crown, stand, large stand), units with
 ##                         >= 50 gaps at that xmin (S6)
+##   gap_counts_units.csv, gap_counts_strata.csv  number of gaps >= 1, 20, 88 and 311 m2 per
+##                         unit (units of alpha_units.csv) and per forest type (all its gaps) (S7)
 ##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
 ##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
 ## ---------------------------------------------------------------------------
@@ -127,6 +129,13 @@ put(rbindlist(lapply(seq_len(nrow(scales)), function(i) {
   gu[size >= xm, if (.N >= 50) .(n_tail = .N, alpha = fit_model(models$power_law, make_tail(size, xm, TRUE))$par[["alpha"]]),
      by = .(tile, stratum)][, `:=`(scale = scales$scale[i], xmin = xm)]
 })), "alpha_units_scales.csv")
+## S7: share of gaps >= the crown, stand and large-stand xmins (user, 2026-12-04)
+cnt <- function(d, by) d[, c(list(n_1 = .N), setNames(lapply(scales$xmin[-1], function(x) sum(size >= x)),
+                                                        paste0("n_", scales$xmin[-1]))), by = by]
+ga <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)]
+put(cnt(ga[fread(file.path(out, "alpha_units.csv"))[, .(tile, stratum)], on = .(tile, stratum), nomatch = 0], c("tile", "stratum")),
+    "gap_counts_units.csv")
+put(cnt(rbind(ga[stratum %in% names(table(ZONES))], copy(ga)[, stratum := "all"]), "stratum"), "gap_counts_strata.csv")
 put(fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv")), "lfdp_quadrat_fit_stats.csv")
 
 commit <- tryCatch(system("git rev-parse --short HEAD", intern = TRUE), error = function(e) NA_character_)
