@@ -364,14 +364,13 @@ l5 <- a5[c5[, .(xmax = max(x)), by = stratum], on = "stratum"][, {      # each l
 }, by = stratum]
 lab5 <- a5[match(lv5, stratum), sprintf("%s: α = %.3f", SLAB[stratum], alpha)]
 for (d in list(c5, l5, a5)) d[, stratum := factor(stratum, levels = lv5)]
-p <- ggplot(c5, aes(x, p, colour = stratum)) +
-  geom_point(size = 0.9, alpha = 0.55) +
-  geom_line(data = l5, linewidth = 1) +
+p <- ggplot(c5, aes(x, p)) +
+  geom_point(size = 0.9, colour = "black") +
+  geom_line(data = l5, aes(colour = stratum), linewidth = 1) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
   coord_cartesian(ylim = c(min(c5$p), 1)) +
   scale_colour_manual(values = COLS, breaks = lv5, labels = lab5, name = NULL) +
-  guides(colour = guide_legend(override.aes = list(alpha = 1))) +
   # labs(title = "Gap size distributions by forest type",
   #      subtitle = "3 m gaps ≥ 20 m² (crown-scale xmin); power-law α with 95% tile-bootstrap interval") +
   theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
