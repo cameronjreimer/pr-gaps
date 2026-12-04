@@ -341,7 +341,7 @@ lines <- sc[, {                                         # each line starts at it
 }, by = scale]
 lab <- sc[, sprintf("α %s : %.3f  (≥ %s m²)", scale, alpha, format(xmin, big.mark = ","))]
 p <- ggplot(c1, aes(x, p)) +
-  geom_point(size = 0.8, colour = "black") +
+  geom_point(size = 1.4, colour = "black") +
   geom_line(data = lines, aes(colour = scale), linewidth = 1) +
   geom_point(data = sc, aes(xmin, p_xmin, colour = scale), size = 3.5) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
@@ -368,7 +368,7 @@ l5 <- a5[c5[, .(xmax = max(x)), by = stratum], on = "stratum"][, {      # each l
 lab5 <- a5[match(lv5, stratum), sprintf("%s: α = %.3f", SLAB[stratum], alpha)]
 for (d in list(c5, l5, a5)) d[, stratum := factor(stratum, levels = lv5)]
 p <- ggplot(c1, aes(x, p)) +
-  geom_point(size = 0.8, colour = "black") +
+  geom_point(size = 1.4, colour = "black") +
   geom_line(data = l5, aes(colour = stratum), linewidth = 1) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
@@ -384,7 +384,7 @@ save(p, "S5_power_law_forest_type", 8.5, 6.5, "supplement")
 ## so every curve and line starts at 1), points coloured by type (user, 2026-12-04)
 l5b <- copy(l5)[, p := p / p20]
 p <- ggplot(c5, aes(x, p, colour = stratum)) +
-  geom_point(size = 0.9, alpha = 0.55) +
+  geom_point(size = 1.5, alpha = 0.55) +
   geom_line(data = l5b, linewidth = 1) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
