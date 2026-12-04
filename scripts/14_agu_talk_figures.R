@@ -357,6 +357,26 @@ p <- ggplot(c1, aes(x, p)) +
   theme_talk()
 save(p, "S4_power_law_scales", 8.5, 6.5, "supplement")
 
+## S4b: per-unit alpha at each S4 xmin, all forest types together, to sit beside S4 (user,
+## 2026-12-04). Units = 1 km tile x forest type (>= 20 ha forest) with >= 50 gaps at that
+## xmin (alpha_units_scales.csv, as S6). Each density scaled to a peak of 1 so the narrow
+## branch spike does not flatten the others; dots = medians; labels coloured like S4.
+a4 <- rd("alpha_units_scales.csv")
+a4[, scale := factor(scale, levels = sc$scale)]
+m4 <- a4[, .(alpha = median(alpha), n = .N), by = scale]
+lab4 <- m4[match(sc$scale, scale), .(scale, label = sprintf("%s: median %.2f (%d units)", scale, alpha, n))]
+lab4[, `:=`(x = Inf, y = 1.02 - 0.075 * (seq_len(.N) - 1))]
+p <- ggplot(a4, aes(alpha, colour = scale, fill = scale)) +
+  geom_density(aes(y = after_stat(scaled)), alpha = 0.3, linewidth = 0.8) +
+  geom_point(data = m4, aes(alpha, 0), shape = 21, size = 3.2, colour = "black", stroke = 0.6) +
+  geom_text(data = lab4, aes(x, y, label = label, colour = scale), inherit.aes = FALSE,
+            hjust = 1.03, size = 4.8, fontface = "bold") +
+  scale_colour_manual(values = SCOLS, guide = "none") + scale_fill_manual(values = SCOLS, guide = "none") +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0.02, 0.05))) +
+  labs(x = expression("Power-law exponent " * alpha * " per 1 km tile x forest type"), y = "Density (scaled)") +
+  theme_talk()
+save(p, "S4b_alpha_density_xmin", 8.5, 6.5, "supplement")
+
 ## S5: power law per forest type from the crown xmin (20 m2). Points = S4's CCDF of every
 ## 3 m gap (>= 1 m2, all forest types together; user, 2026-12-04); lines = each type's power
 ## law, anchored like S4's crown line at the share of all gaps >= 20 m2. No CIs or
