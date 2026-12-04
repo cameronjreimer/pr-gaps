@@ -395,6 +395,27 @@ p <- ggplot(c5, aes(x, p, colour = stratum)) +
                        legend.text = element_text(size = 13))
 save(p, "S5b_power_law_forest_type_own_points", 8.5, 6.5, "supplement")
 
+## S6: distribution of per-unit alpha by forest type at each S4 xmin (user, 2026-12-04).
+## Units = 1 km tile x forest type (>= 20 ha forest) with >= 50 gaps at that xmin; a type is
+## drawn in a panel only with >= 5 units. Dots = medians. Shared x so the panels compare.
+au6 <- rd("alpha_units_scales.csv")[stratum %in% STRATA]
+au6 <- au6[, if (.N >= 5) .SD, by = .(scale, stratum)]
+sc_lab <- sc[, setNames(sprintf("%s (≥ %s m²)", stringr::str_to_sentence(scale), format(xmin, big.mark = ",")), scale)]
+au6[, `:=`(scale = factor(scale, levels = sc$scale, labels = sc_lab[sc$scale]), stratum = factor(stratum, levels = STRATA))]
+med6 <- au6[, .(alpha = median(alpha), n = .N), by = .(scale, stratum)]
+nlab <- med6[order(stratum)][, .(label = paste(sprintf("%s %d", SLAB[as.character(stratum)], n), collapse = "  ")), by = scale]
+p <- ggplot(au6, aes(alpha, fill = stratum, colour = stratum)) +
+  geom_density(alpha = 0.35, linewidth = 0.6, bw = "SJ", trim = FALSE) +
+  geom_point(data = med6, aes(alpha, 0), shape = 21, size = 3, colour = "black", stroke = 0.6, show.legend = FALSE) +
+  geom_text(data = nlab, aes(x = Inf, y = Inf, label = paste("units:", label)), inherit.aes = FALSE,
+            hjust = 1.02, vjust = 1.5, size = 3.6, colour = "grey30") +
+  facet_wrap(~scale, ncol = 1, scales = "free_y", strip.position = "top") +
+  scale_fill_manual(values = COLS, labels = SLAB[STRATA], name = NULL) +
+  scale_colour_manual(values = COLS, labels = SLAB[STRATA], name = NULL) +
+  labs(x = expression("Power-law exponent " * alpha * " per 1 km tile x forest type"), y = "Density") +
+  theme_talk() + theme(legend.position = "bottom", axis.text.y = element_blank(), axis.ticks.y = element_blank())
+save(p, "S6_alpha_density_scales", 9, 10, "supplement")
+
 lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
 lf[, `:=`(layer = factor(layer, levels = c("q20", "q40"), labels = c("20 m quadrats (n = 400)", "40 m quadrats (n = 96)")),
