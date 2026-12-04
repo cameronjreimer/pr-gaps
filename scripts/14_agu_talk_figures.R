@@ -336,13 +336,14 @@ save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 ## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
 c1 <- rd("ccdf_1m.csv"); sc <- rd("gsfd_scales.csv")
 SCOLS <- c(branch = "#7a0bb0", crown = "#d4458a", stand = "#f99a1c", "large stand" = "#2f9e8f")
-xs1 <- exp(seq(log(1), log(max(c1$x)), length.out = 300))
-lines <- sc[, .(x = xs1, p = p_xmin * ((xs1 - 0.5) / (xmin - 0.5))^(1 - alpha)), by = scale]
+lines <- sc[, {                                         # each line starts at its own xmin
+  x <- exp(seq(log(xmin), log(max(c1$x)), length.out = 300)); .(x = x, p = p_xmin * ((x - 0.5) / (xmin - 0.5))^(1 - alpha))
+}, by = scale]
 lab <- sc[, sprintf("α %s : %.3f  (≥ %s m²)", scale, alpha, format(xmin, big.mark = ","))]
 p <- ggplot(c1, aes(x, p)) +
   geom_point(size = 0.8, colour = "black") +
   geom_line(data = lines, aes(colour = scale), linewidth = 1) +
-  geom_point(data = sc, aes(xmin, p_xmin, colour = scale), size = 3, shape = 21, fill = "white", stroke = 1.2) +
+  geom_point(data = sc, aes(xmin, p_xmin, colour = scale), size = 3.5) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
   coord_cartesian(ylim = c(min(c1$p), 1)) +
@@ -378,6 +379,21 @@ p <- ggplot(c1, aes(x, p)) +
   theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
                        legend.text = element_text(size = 13))
 save(p, "S5_power_law_forest_type", 8.5, 6.5, "supplement")
+
+## S5b: the same fits over each forest type's own points (CCDF of that type's gaps >= 20 m2,
+## so every curve and line starts at 1), points coloured by type (user, 2026-12-04)
+l5b <- copy(l5)[, p := p / p20]
+p <- ggplot(c5, aes(x, p, colour = stratum)) +
+  geom_point(size = 0.9, alpha = 0.55) +
+  geom_line(data = l5b, linewidth = 1) +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c5$p), 1)) +
+  scale_colour_manual(values = COLS, breaks = lv5, labels = lab5, name = NULL) +
+  guides(colour = guide_legend(override.aes = list(alpha = 1))) +
+  theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
+                       legend.text = element_text(size = 13))
+save(p, "S5b_power_law_forest_type_own_points", 8.5, 6.5, "supplement")
 
 lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
