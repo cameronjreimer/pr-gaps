@@ -23,6 +23,10 @@
 ##   alpha_units.csv       per unit alpha (>= 100 gaps) and the gap fraction 09 bins it by
 ##   alpha_gradient_stratum.csv                   15: alpha per gradient quintile per stratum
 ##   ccdf.csv              empirical CCDF of gap sizes >= 10 m2, thinned to ~0.01 log10 steps
+##   ccdf_1m.csv           the same for every 3 m gap (>= 1 m2), thinned (S4)
+##   gsfd_scales.csv       power-law alpha at the branch, crown and stand xmins of
+##                         Fischer et al. 2026 (Nat. Ecol. Evol., Fig. 3b): 1 m2, 20 m2 and the
+##                         midpoint of the median and 95th percentile of gap sizes (S4)
 ##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
 ##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
 ## ---------------------------------------------------------------------------
@@ -79,6 +83,17 @@ put(fread(file.path(fits, "gradient_stratum_xmin_10", "alpha.csv")), "alpha_grad
 t <- make_tail(round(g$footprint_area_m2), XMIN, TRUE)
 cc <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
 put(cc[unique(c(which(!duplicated(round(log10(x), 2))), .N))], "ccdf.csv")
+## S4: all 3 m gaps (>= 1 m2); xmin per scale, as the user defined them (2026-12-04)
+s_all <- round(fread(file.path(dir_in, "gaps_3m.csv"), select = "footprint_area_m2")$footprint_area_m2)
+t1 <- make_tail(s_all, 1, TRUE)
+c1 <- data.table(x = t1$x, p = rev(cumsum(rev(t1$w))) / t1$n)
+put(c1[unique(c(which(!duplicated(round(log10(x), 2))), .N))], "ccdf_1m.csv")
+stand <- (median(s_all) + quantile(s_all, 0.95, names = FALSE)) / 2
+put(rbindlist(lapply(list(c("branch", 1), c("crown", 20), c("stand", ceiling(stand))), function(v) {
+  xm <- as.numeric(v[2]); t <- make_tail(s_all, xm, TRUE)
+  data.table(scale = v[1], xmin = xm, alpha = fit_model(models$power_law, t)$par[["alpha"]], n_tail = t$n,
+             p_xmin = t$n / length(s_all), median = median(s_all), p95 = quantile(s_all, 0.95, names = FALSE))
+})), "gsfd_scales.csv")
 put(fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv")), "lfdp_quadrat_fit_stats.csv")
 
 commit <- tryCatch(system("git rev-parse --short HEAD", intern = TRUE), error = function(e) NA_character_)

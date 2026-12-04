@@ -331,6 +331,29 @@ p <- ggplot(cc, aes(x, p)) +
   theme_talk() + theme(legend.position = c(0.02, 0.04), legend.justification = c(0, 0))
 save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 
+## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
+## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
+## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
+c1 <- rd("ccdf_1m.csv"); sc <- rd("gsfd_scales.csv")
+SCOLS <- c(branch = "#7a0bb0", crown = "#d4458a", stand = "#f99a1c")
+xs1 <- exp(seq(log(1), log(max(c1$x)), length.out = 300))
+lines <- sc[, .(x = xs1, p = p_xmin * ((xs1 - 0.5) / (xmin - 0.5))^(1 - alpha)), by = scale]
+lab <- sc[, sprintf("α %s : %.3f  (≥ %s m²)", scale, alpha, format(xmin, big.mark = ","))]
+p <- ggplot(c1, aes(x, p)) +
+  geom_point(size = 0.8, colour = "black") +
+  geom_line(data = lines, aes(colour = scale), linewidth = 1) +
+  geom_point(data = sc, aes(xmin, p_xmin, colour = scale), size = 3, shape = 21, fill = "white", stroke = 1.2) +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c1$p), 1)) +
+  scale_colour_manual(values = SCOLS, breaks = sc$scale, labels = lab, name = NULL) +
+  # labs(title = "One gap size distribution, three power-law exponents",
+  #      subtitle = sprintf("%s 3 m gaps; xmin = 1 m² (branch), 20 m² (crown), midpoint of median (%g m²) and 95th percentile (%g m²) (stand)",
+  #                         format(round(sc$n_tail[1]), big.mark = ","), sc$median[1], sc$p95[1])) +
+  theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
+                       legend.text = element_text(size = 13))
+save(p, "S4_power_law_scales", 8.5, 6.5, "supplement")
+
 lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
 lf[, `:=`(layer = factor(layer, levels = c("q20", "q40"), labels = c("20 m quadrats (n = 400)", "40 m quadrats (n = 96)")),
