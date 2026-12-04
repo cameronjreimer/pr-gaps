@@ -343,16 +343,18 @@ lab <- sc[, sprintf("α %s : %.3f  (≥ %s m²)", scale, alpha, format(xmin, big
 p <- ggplot(c1, aes(x, p)) +
   geom_point(size = 1.4, colour = "black") +
   geom_line(data = lines, aes(colour = scale), linewidth = 1) +
-  geom_point(data = sc, aes(xmin, p_xmin, colour = scale), size = 3.5) +
+  ## labels in each line's colour instead of a legend (bottom left, like Fischer et al. Fig. 3b)
+  geom_text(data = sc[, .(scale, label = lab, x = 1,
+                          y = 10^(log10(min(c1$p)) + 0.25 + 0.42 * (.N - seq_len(.N))))],
+            aes(x, y, label = label, colour = scale), hjust = 0, size = 4.8, fontface = "bold") +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
   coord_cartesian(ylim = c(min(c1$p), 1)) +
-  scale_colour_manual(values = SCOLS, breaks = sc$scale, labels = lab, name = NULL) +
+  scale_colour_manual(values = SCOLS, guide = "none") +
   # labs(title = "One gap size distribution, three power-law exponents",
   #      subtitle = sprintf("%s 3 m gaps; xmin = 1 m² (branch), 20 m² (crown), midpoint of median (%g m²) and 95th percentile (%g m²) (stand)",
   #                         format(round(sc$n_tail[1]), big.mark = ","), sc$median[1], sc$p95[1])) +
-  theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
-                       legend.text = element_text(size = 13))
+  theme_talk()
 save(p, "S4_power_law_scales", 8.5, 6.5, "supplement")
 
 ## S5: power law per forest type from the crown xmin (20 m2). Points = S4's CCDF of every
