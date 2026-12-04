@@ -355,23 +355,23 @@ p <- ggplot(c1, aes(x, p)) +
 save(p, "S4_power_law_scales", 8.5, 6.5, "supplement")
 
 ## S5: power law per forest type from the crown xmin (20 m2). Points = each type's CCDF of
-## gaps >= 20 m2 (so every curve starts at 1); lines = its fitted power law.
-c5 <- rd("ccdf_stratum20.csv"); a5 <- rd("alpha_stratum20.csv")
-lv5 <- c(STRATA, "all")
+## gaps >= 20 m2 (so every curve starts at 1); lines = its fitted power law. No CIs or
+## all-forest line on the plot (user, 2026-12-04); both stay in alpha_stratum20.csv.
+c5 <- rd("ccdf_stratum20.csv")[stratum %in% STRATA]; a5 <- rd("alpha_stratum20.csv")[stratum %in% STRATA]
+lv5 <- STRATA
 l5 <- a5[c5[, .(xmax = max(x)), by = stratum], on = "stratum"][, {      # each line ends at its largest gap
   x <- exp(seq(log(xmin), log(xmax), length.out = 200)); .(x = x, p = ((x - 0.5) / (xmin - 0.5))^(1 - alpha))
 }, by = stratum]
-lab5 <- a5[match(lv5, stratum), sprintf("%s: α = %.3f [%.3f–%.3f]", SLAB[stratum], alpha, lo, hi)]
+lab5 <- a5[match(lv5, stratum), sprintf("%s: α = %.3f", SLAB[stratum], alpha)]
 for (d in list(c5, l5, a5)) d[, stratum := factor(stratum, levels = lv5)]
 p <- ggplot(c5, aes(x, p, colour = stratum)) +
   geom_point(size = 0.9, alpha = 0.55) +
-  geom_line(data = l5, aes(linetype = stratum == "all"), linewidth = 1) +
+  geom_line(data = l5, linewidth = 1) +
   scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
   scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
   coord_cartesian(ylim = c(min(c5$p), 1)) +
   scale_colour_manual(values = COLS, breaks = lv5, labels = lab5, name = NULL) +
-  scale_linetype_manual(values = c(`FALSE` = 1, `TRUE` = 2), guide = "none") +
-  guides(colour = guide_legend(override.aes = list(alpha = 1, linetype = c(1, 1, 1, 1, 2)))) +
+  guides(colour = guide_legend(override.aes = list(alpha = 1))) +
   # labs(title = "Gap size distributions by forest type",
   #      subtitle = "3 m gaps ≥ 20 m² (crown-scale xmin); power-law α with 95% tile-bootstrap interval") +
   theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
