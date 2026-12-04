@@ -28,6 +28,10 @@
 ##                         Fischer et al. 2026 (Nat. Ecol. Evol., Fig. 3b): 1 m2, 20 m2 and the
 ##                         midpoint of the median and 95th percentile of gap sizes; plus
 ##                         "large stand" = 311 m2, the KS-selected xmin (fits/xmin.txt) (S4)
+##   ccdf_stratum20.csv    per forest type and all forest: CCDF of gaps >= 20 m2, conditional
+##                         on >= 20 m2, thinned (S5)
+##   alpha_stratum20.csv   power-law alpha per forest type at the crown xmin 20 m2, 95% tile
+##                         bootstrap (S5)
 ##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
 ##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
 ## ---------------------------------------------------------------------------
@@ -95,6 +99,21 @@ put(rbindlist(lapply(list(c("branch", 1), c("crown", 20), c("stand", ceiling(sta
   data.table(scale = v[1], xmin = xm, alpha = fit_model(models$power_law, t)$par[["alpha"]], n_tail = t$n,
              p_xmin = t$n / length(s_all), median = median(s_all), p95 = quantile(s_all, 0.95, names = FALSE))
 })), "gsfd_scales.csv")
+## S5: per forest type at the crown xmin (user, 2026-12-04); all gaps of each stratum, as 07
+X20 <- 20; N_BOOT <- 200; set.seed(20170920)
+g20 <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)][size >= X20]
+g20 <- rbind(g20[stratum %in% names(table(ZONES))], copy(g20)[, stratum := "all"])
+a20 <- function(x) fit_model(models$power_law, make_tail(x, X20, TRUE))$par[["alpha"]]
+put(g20[, {
+  bt <- split(size, tile); tl <- names(bt)
+  reps <- vapply(seq_len(N_BOOT), function(i) a20(unlist(bt[sample(tl, length(tl), replace = TRUE)], use.names = FALSE)), numeric(1))
+  .(xmin = X20, alpha = a20(size), lo = quantile(reps, 0.025, names = FALSE), hi = quantile(reps, 0.975, names = FALSE),
+    n_tail = .N, n_tiles = length(tl))
+}, by = stratum], "alpha_stratum20.csv")
+put(g20[, {
+  t <- make_tail(size, X20, TRUE); d <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
+  d[unique(c(which(!duplicated(round(log10(x), 2))), .N))]
+}, by = stratum], "ccdf_stratum20.csv")
 put(fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv")), "lfdp_quadrat_fit_stats.csv")
 
 commit <- tryCatch(system("git rev-parse --short HEAD", intern = TRUE), error = function(e) NA_character_)
