@@ -416,39 +416,36 @@ p <- ggplot(au6, aes(alpha, fill = stratum, colour = stratum)) +
   theme_talk() + theme(legend.position = "bottom", axis.text.y = element_blank(), axis.ticks.y = element_blank())
 save(p, "S6_alpha_density_scales", 9, 10, "supplement")
 
-## S7: as 07, but the share of gaps (count, of all gaps >= 1 m2) that are >= the crown, stand
-## and large-stand xmins (user, 2026-12-04). Same units, bins and cells as 07: boxes = units,
-## diamonds = all gaps of the type pooled (left) or of the cell's units pooled (right).
-cu <- rd("gap_counts_units.csv")[au[, .(tile, stratum, frac_bin)], on = .(tile, stratum)]
-cs <- rd("gap_counts_strata.csv")
+## S7 / S7b: share of gaps (S7, by count) or of gap area (S7b) that is in gaps >= the crown,
+## stand and large-stand xmins, of all gaps >= 1 m2; one panel per xmin (user, 2026-12-04).
+## Boxes = units (as 07: 1 km tile x forest type, >= 100 gaps >= 10 m2); diamonds = all gaps of
+## the type pooled; dotted = all forest.
+cu <- rd("gap_counts_units.csv"); cs <- rd("gap_counts_strata.csv")
 XS <- sc[scale != "branch"]
-xl <- XS[, setNames(sprintf("Share of gaps ≥ %s m² (%s)", format(xmin, big.mark = ","), scale), paste0("n_", xmin))]
-long7 <- function(d, id) melt(d, id.vars = id, measure.vars = names(xl), variable.name = "x", value.name = "n")[, x := as.character(x)]
-cul <- long7(cu, c("tile", "stratum", "frac_bin", "n_1"))[, share := n / n_1]
-csl <- long7(cs, c("stratum", "n_1"))[, share := n / n_1]
-left7  <- rbind(cul[, .(stratum, x, share)], cul[, .(stratum = "all", x, share)])[, `:=`(px = LX + LSLOT[stratum], grp = stratum)]
-right7 <- cul[tm[, .(frac_bin, stratum)], on = .(frac_bin, stratum), nomatch = 0]
-pool7  <- right7[, .(share = sum(n) / sum(n_1)), by = .(frac_bin, stratum, x)]
-right7[, `:=`(px = bin_x[frac_bin] + SLOT[stratum], grp = paste(frac_bin, stratum))]
-pts7 <- rbind(csl[stratum %in% LEFT, .(stratum, x, share, px = LX + LSLOT[stratum])],
-              pool7[, .(stratum, x, share, px = bin_x[frac_bin] + SLOT[stratum])])
-hl7 <- csl[stratum == "all", .(x, share)]
-for (d in list(left7, right7, pts7, hl7)) d[, x := factor(x, levels = names(xl), labels = xl)]
-p <- ggplot(mapping = aes(px, share)) +
-  geom_hline(data = hl7, aes(yintercept = share), linetype = 3, colour = "grey50") +
-  geom_vline(xintercept = sep, linetype = 2, colour = "grey35") +
-  geom_boxplot(data = left7, aes(group = grp, fill = stratum), width = 0.17, alpha = 0.3, outlier.size = 0.4) +
-  geom_boxplot(data = right7, aes(group = grp, fill = stratum), width = 0.17, alpha = 0.3, outlier.size = 0.4) +
-  geom_point(data = pts7, aes(colour = stratum), shape = 18, size = 4) +
-  facet_wrap(~x, ncol = 1, scales = "free_y") +
-  scale_x_continuous(breaks = c(LX, bin_x), labels = c("All units", sub(">=", "≥", FRAC_LABELS)),
-                     limits = c(0.5, max(bin_x) + 0.5), expand = expansion(0)) +
-  scale_y_continuous(labels = scales::label_percent(accuracy = 1), expand = expansion(mult = c(0.03, 0.08))) +
-  scale_fill_manual(values = COLS, breaks = LEFT, labels = SLAB[LEFT], name = NULL) +
-  scale_colour_manual(values = COLS, guide = "none") +
-  labs(x = "Forest type (left)  |  forest type within unit gap-fraction bins (right)", y = "Share of all gaps (≥ 1 m²)") +
-  theme_talk() + theme(legend.position = "bottom", panel.grid.major.x = element_blank())
-save(p, "S7_gap_share_forest_type", 14, 11, "supplement")
+xl <- XS[, setNames(sprintf("≥ %s m² (%s)", format(xmin, big.mark = ","), scale), as.character(xmin))]
+share_fig <- function(pre, ylab, name) {
+  lg <- function(d, id) {
+    m <- melt(d, id.vars = id, measure.vars = paste0(pre, names(xl)), variable.name = "x", value.name = "v")
+    m[, `:=`(x = factor(sub(pre, "", x), levels = names(xl), labels = xl), share = v / get(paste0(pre, "1")))][]
+  }
+  ul <- lg(cu, c("tile", "stratum", paste0(pre, "1")))
+  ul <- rbind(ul[, .(stratum, x, share)], ul[, .(stratum = "all", x, share)])
+  pl <- lg(cs, c("stratum", paste0(pre, "1")))[stratum %in% LEFT]
+  for (d in list(ul, pl)) d[, stratum := factor(stratum, levels = LEFT)]
+  p <- ggplot(ul, aes(stratum, share)) +
+    geom_hline(data = pl[stratum == "all"], aes(yintercept = share), linetype = 3, colour = "grey50") +
+    geom_boxplot(aes(fill = stratum), width = 0.6, alpha = 0.3, outlier.size = 0.5) +
+    geom_point(data = pl, aes(colour = stratum), shape = 18, size = 4.5) +
+    facet_wrap(~x, nrow = 1, scales = "free_y") +
+    scale_x_discrete(labels = SLAB) +
+    scale_y_continuous(labels = scales::label_percent(accuracy = 1), expand = expansion(mult = c(0.03, 0.08))) +
+    scale_fill_manual(values = COLS, guide = "none") + scale_colour_manual(values = COLS, guide = "none") +
+    labs(x = NULL, y = ylab) +
+    theme_talk() + theme(panel.grid.major.x = element_blank(), axis.text.x = element_text(angle = 30, hjust = 1))
+  save(p, name, 14, 5.5, "supplement")
+}
+share_fig("n_", "Share of gaps (of all gaps ≥ 1 m²)", "S7_gap_share_forest_type")
+share_fig("a_", "Share of gap area (of all gaps ≥ 1 m²)", "S7b_gap_area_share_forest_type")
 
 lf <- rd("lfdp_quadrat_fit_stats.csv")
 lf <- lf[connectivity == 26 & gap_metric == "gap_area_pct"]
