@@ -95,7 +95,7 @@ map_base <- list(geom_sf(data = boundary, fill = "grey97", colour = "grey55", li
                        plot.background = element_rect(fill = "transparent", colour = NA)))
 ## 01a: all repeat coverage in one colour (first data slide); 01b: the same tiles by forest type
 p <- ggplot() + map_base[1:1] +
-  geom_sf(data = tiles_sf, fill = "#B8431B", colour = NA) +
+  geom_sf(data = tiles_sf, fill = "#1F3F7A", colour = NA) +   # dark blue (user, 2026-12-02)
   map_base[-1]
   # labs(title = "Repeat G-LiHT lidar across Hurricane Maria: March 2017 → April–May 2018",
   #      subtitle = sprintf("%s 1 km tiles with C-CAP forest covered by both flights", format(nrow(tiles), big.mark = ",")))
@@ -220,25 +220,29 @@ au <- rd("alpha_units.csv")[stratum %in% STRATA]
 au[, frac_bin := as.character(cut(gap_fraction, c(0, 0.1, 0.2, 0.3, 0.4, Inf), right = FALSE, labels = FRAC_LABELS))]
 LEFT  <- c(STRATA, "all")
 SLOT  <- setNames(c(-0.3, -0.1, 0.1, 0.3), STRATA)        # fixed place of each type inside a bin
-bin_x <- setNames(length(LEFT) + 1 + seq_along(FRAC_LABELS), FRAC_LABELS)
-left_u  <- rbind(au[, .(stratum, alpha)], au[, .(stratum = "all", alpha)])[, `:=`(x = match(stratum, LEFT), grp = stratum)]
+LW    <- 1.4                                            # width of the left half, in gap-fraction bins
+LX    <- 0.5 + LW / 2                                   # centre of the left cluster
+LSLOT <- setNames(c(-0.52, -0.26, 0, 0.26, 0.52), LEFT)
+bin_x <- setNames(0.5 + LW + seq_along(FRAC_LABELS) - 0.5, FRAC_LABELS)
+left_u  <- rbind(au[, .(stratum, alpha)], au[, .(stratum = "all", alpha)])[, `:=`(x = LX + LSLOT[stratum], grp = stratum)]
 right_u <- au[tm[, .(frac_bin, stratum)], on = .(frac_bin, stratum), nomatch = 0]
 right_u[, `:=`(x = bin_x[frac_bin] + SLOT[stratum], grp = paste(frac_bin, stratum))]
-pts <- rbind(as[stratum %in% LEFT, .(stratum, alpha, x = match(stratum, LEFT))],
+pts <- rbind(as[stratum %in% LEFT, .(stratum, alpha, x = LX + LSLOT[stratum])],
              tm[, .(stratum, alpha, x = bin_x[frac_bin] + SLOT[stratum])])
-sep <- length(LEFT) + 1
+sep <- 0.5 + LW
 p <- ggplot(mapping = aes(x, alpha)) +
   geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
   geom_vline(xintercept = sep, linetype = 2, colour = "grey35") +
-  geom_boxplot(data = left_u, aes(group = grp, fill = stratum), width = 0.6, alpha = 0.3, outlier.size = 0.5) +
+  ## same box width as the right half
+  geom_boxplot(data = left_u, aes(group = grp, fill = stratum), width = 0.17, alpha = 0.3, outlier.size = 0.4) +
   geom_boxplot(data = right_u, aes(group = grp, fill = stratum), width = 0.17, alpha = 0.3, outlier.size = 0.4) +
   geom_point(data = pts, aes(colour = stratum), shape = 18, size = 4) +
-  annotate("text", x = c(mean(seq_along(LEFT)), mean(bin_x)), y = Inf, vjust = 1.4, fontface = "bold", size = 4.6,
+  annotate("text", x = c(LX, mean(bin_x)), y = Inf, vjust = 1.4, fontface = "bold", size = 4.6,
            label = c("Forest type", "Forest type within unit gap-fraction bins")) +
-  scale_x_continuous(breaks = c(seq_along(LEFT), bin_x), labels = c(SLAB[LEFT], sub(">=", "≥", FRAC_LABELS)),
-                     expand = expansion(add = 0.5)) +
+  scale_x_continuous(breaks = c(LX, bin_x), labels = c("All units", sub(">=", "≥", FRAC_LABELS)),
+                     limits = c(0.5, max(bin_x) + 0.5), expand = expansion(0)) +
   scale_y_continuous(expand = expansion(mult = c(0.03, 0.1))) +
-  scale_fill_manual(values = COLS, breaks = STRATA, labels = SLAB[STRATA], name = NULL) +
+  scale_fill_manual(values = COLS, breaks = LEFT, labels = SLAB[LEFT], name = NULL) +
   scale_colour_manual(values = COLS, guide = "none") +
   ## clipped (not dropped) at 2.35: hides 3 outlier units (alpha 2.46, 2.55, 3.15) that squash the boxes
   coord_cartesian(ylim = c(NA, 2.35)) +
@@ -249,43 +253,48 @@ p <- ggplot(mapping = aes(x, alpha)) +
   theme_talk() + theme(legend.position = "bottom", panel.grid.major.x = element_blank())
 save(p, "07_alpha_forest_type", 14, 6)
 
-## --- Alpha along gradients, per forest type (08; scripts/15) -------------------------
-## Each forest type cut into quintiles of its own gaps along the gradient; "All forest" =
+## --- Alpha along gradients: per forest type (08) and at similar gap fraction (10) ----------
+## 08 and 10 are stacked on one slide, so they share size, axis ranges per gradient, line and
+## point styles and a bottom legend; the thick black line is "all" in both.
+## 08: each forest type cut into quintiles of its own gaps along the gradient; "All forest" =
 ## quintiles of all gaps (as 11). Points at the median of the quintile, 95% tile bootstrap.
-ag <- rd("alpha_gradient_stratum.csv")
-ag[, `:=`(gradient = factor(gradient, levels = names(GRADS), labels = GRADS), stratum = factor(stratum, levels = c(STRATA, "all")))]
-p <- ggplot(ag, aes(grad_median, alpha, colour = stratum)) +
-  geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
-  geom_line(aes(linewidth = stratum == "all")) +
-  geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.3, linewidth = 0.6) +
-  facet_wrap(~gradient, scales = "free_x", nrow = 1) +
-  scale_colour_manual(values = COLS, labels = SLAB, name = NULL) +
-  scale_linewidth_manual(values = c(`FALSE` = 0.6, `TRUE` = 1.3), guide = "none") +
-  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)")) +
-  # labs(title = "Gap size-frequency exponent along environmental gradients, by forest type",
-  #      subtitle = sprintf("3 m gaps ≥ %g m² in 1 km tile x forest-type units with ≥ %d ha of forest; quintiles within each type; dotted = island α",
-  #                         XMIN, MIN_FOREST_HA)) +
-  theme_talk(13) + theme(legend.position = "bottom")
-save(p, "08_alpha_gradients", 16, 5)
-
-## --- 4. Alpha along gradients at similar gap fraction (10) -----------------------------
+## 10: units binned by gap fraction; "All units" = the unmatched baseline (frac_bin "all").
 gfnote <- function(x) if (x$gf10) "units binned by their gap fraction of 3 m gaps ≥ 10 m²" else
   "units binned by their gap fraction of all 3 m gaps (centroid tiles; see README)"
 grad <- list(gf10 = as.logical(meta[["gf10_gradient"]])); gm <- rd("matched_gradient.csv")
-ga <- gm[frac_bin == "all"][, gradient := factor(gradient, levels = names(GRADS), labels = GRADS)]
+ag <- rd("alpha_gradient_stratum.csv")
+ag[, `:=`(gradient = factor(gradient, levels = names(GRADS), labels = GRADS), stratum = factor(stratum, levels = c(STRATA, "all")))]
+gm[, `:=`(frac_bin = factor(ifelse(frac_bin == "all", "All units", frac_bin), levels = c(FRAC_LABELS, "All units")),
+          gradient = factor(gradient, levels = names(GRADS), labels = GRADS))]
+## shared frame: same x range in each gradient panel and the same y range in both figures
+frame <- rbind(ag[, .(gradient, grad_median, lo, hi)], gm[, .(gradient, grad_median, lo, hi)])
+yr <- range(c(frame$lo, frame$hi), na.rm = TRUE)
+grad_fig <- function(d, col, values, labels, title, all_key, name) {
+  ggplot(d, aes(grad_median, alpha, colour = .data[[col]], group = .data[[col]])) +
+    geom_blank(data = frame, aes(grad_median, lo), inherit.aes = FALSE) +
+    geom_hline(yintercept = a_all, linetype = 3, colour = "grey50") +
+    geom_line(aes(linewidth = .data[[col]] == all_key)) +
+    geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.3, linewidth = 0.6) +
+    facet_wrap(~gradient, scales = "free_x", nrow = 1) +
+    scale_colour_manual(values = values, labels = labels, name = title) +
+    scale_linewidth_manual(values = c(`FALSE` = 0.6, `TRUE` = 1.3), guide = "none") +
+    scale_y_continuous(limits = yr) +
+    labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)")) +
+    theme_talk(13) + theme(legend.position = "bottom", legend.title = element_text(face = "bold"),
+                           legend.margin = margin(0, 0, 0, 0), legend.box.spacing = unit(4, "pt")) +
+    guides(colour = guide_legend(nrow = 1, override.aes = list(linewidth = 0.8)))
+}
+p <- grad_fig(ag, "stratum", COLS, SLAB, "Forest type", "all")
+  # labs(title = "Gap size-frequency exponent along environmental gradients, by forest type",
+  #      subtitle = sprintf("3 m gaps ≥ %g m² in 1 km tile x forest-type units with ≥ %d ha of forest; quintiles within each type; dotted = island α",
+  #                         XMIN, MIN_FOREST_HA))
+save(p, "08_alpha_gradients", 16, 4.6)
 
-gb <- gm[frac_bin != "all"][, `:=`(frac_bin = factor(frac_bin, levels = FRAC_LABELS),
-                                     gradient = factor(gradient, levels = names(GRADS), labels = GRADS))]
-p <- ggplot(gb, aes(grad_median, alpha, colour = frac_bin, group = frac_bin)) +
-  geom_line(linewidth = 0.7) + geom_pointrange(aes(ymin = lo, ymax = hi), size = 0.35) +
-  geom_line(data = ga, aes(group = 1), colour = "grey40", linetype = 2, linewidth = 0.6) +
-  facet_wrap(~gradient, scales = "free_x", nrow = 1) +
-  scale_colour_manual(values = FRAC_COLS, name = "Unit gap\nfraction") +
-  labs(x = "Quintile of gaps along the gradient (median)", y = expression(alpha * " (95% tile bootstrap)")) +
+p <- grad_fig(gm, "frac_bin", c(FRAC_COLS, `All units` = "#0b0b0b"), function(x) sub(">=", "≥", x),
+              "Unit gap fraction", "All units")
   # labs(title = "Gap size-frequency exponent along gradients at similar gap fraction",
-  #      subtitle = sprintf("3 m gaps ≥ %g m²; cells need ≥ 5 tiles and ≥ 500 gaps; dashed = all units\n%s", XMIN, gfnote(grad))) +
-  theme_talk(13)
-save(p, "10_alpha_gradients_matched", 16, 4.4)
+  #      subtitle = sprintf("3 m gaps ≥ %g m²; cells need ≥ 5 tiles and ≥ 500 gaps; thick black = all units\n%s", XMIN, gfnote(grad)))
+save(p, "10_alpha_gradients_matched", 16, 4.6)
 
 ## --- Supplement: model comparison, fitted CCDF, LFDP validation ----------------------
 cmp <- rd("compare_all.csv")
