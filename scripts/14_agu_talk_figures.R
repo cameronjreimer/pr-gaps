@@ -335,7 +335,7 @@ save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
 ## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
 c1 <- rd("ccdf_1m.csv"); sc <- rd("gsfd_scales.csv")
-SCOLS <- c(branch = "#7a0bb0", crown = "#d4458a", stand = "#f99a1c")
+SCOLS <- c(branch = "#7a0bb0", crown = "#d4458a", stand = "#f99a1c", "large stand" = "#2f9e8f")
 xs1 <- exp(seq(log(1), log(max(c1$x)), length.out = 300))
 lines <- sc[, .(x = xs1, p = p_xmin * ((xs1 - 0.5) / (xmin - 0.5))^(1 - alpha)), by = scale]
 lab <- sc[, sprintf("α %s : %.3f  (≥ %s m²)", scale, alpha, format(xmin, big.mark = ","))]
