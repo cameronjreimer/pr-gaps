@@ -592,7 +592,7 @@ save(p, "S6_alpha_density_scales", 9, 10, "supplement")
 
 ## S6b: per-unit alpha from xmin 100 m2 by forest type (user, 2026-12-05). Units as S6 (1 km
 ## tile x forest type, >= 20 ha forest, >= 50 gaps >= 100 m2). Box = median and quartiles;
-## diamond = mean; labels = mean ± SD (variance = SD^2) and unit count. "All" pools every unit.
+## diamond = mean; no labels (user, 2026-12-05; mean, SD, n in the README). "All" pools every unit.
 au100 <- rd("alpha_units100.csv")[stratum %in% STRATA]
 au100 <- rbind(au100, copy(au100)[, stratum := "all"])[, stratum := factor(stratum, levels = c(STRATA, "all"))]
 ms100 <- au100[, .(mean = mean(alpha), sd = sd(alpha), n = .N, top = max(alpha)), by = stratum]
@@ -600,11 +600,8 @@ p <- ggplot(au100, aes(stratum, alpha)) +
   geom_hline(yintercept = ms100[stratum == "all", mean], linetype = 3, colour = "grey50") +
   geom_boxplot(aes(fill = stratum), alpha = 0.35, outlier.size = 0.6, width = 0.6) +
   geom_point(data = ms100, aes(y = mean), shape = 23, size = 3.5, fill = "white", colour = "black", stroke = 0.8) +
-  geom_text(data = ms100, aes(y = max(top) + 0.08, label = sprintf("%.2f ± %.2f\nn = %d", mean, sd, n)),
-            size = 4.2, lineheight = 0.9, vjust = 0) +
   scale_fill_manual(values = COLS, guide = "none") +
   scale_x_discrete(labels = SLAB) +
-  scale_y_continuous(expand = expansion(mult = c(0.03, 0.12))) +
   labs(x = NULL, y = expression("Power-law exponent " * alpha * " (gaps ≥ 100 m"^2 * ")")) +
   theme_talk() + theme(panel.grid.major.x = element_blank())
 save(p, "S6b_alpha_units_100_boxplot", 8.5, 6, "supplement")
