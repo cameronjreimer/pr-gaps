@@ -43,6 +43,7 @@
 ##   size_class_fits.csv   discrete power law bounded to each S4a size class (lo..hi m2), fitted
 ##                         to that class's gaps only; p_lo, p_hi = share of all gaps >= lo, > hi (S4e)
 ##   freq_1m.csv           probability per m2 of every 3 m gap size, 0.1-log10 bins (S4f)
+##   alpha_units100.csv    per unit power-law alpha from xmin 100 m2, units with >= 50 such gaps (S6b)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
 ##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
 ##                         forest type and all (S4c)
@@ -166,6 +167,9 @@ put(rbindlist(lapply(seq_len(nrow(scales)), function(i) {
   gu[size >= xm, if (.N >= 50) .(n_tail = .N, alpha = fit_model(models$power_law, make_tail(size, xm, TRUE))$par[["alpha"]]),
      by = .(tile, stratum)][, `:=`(scale = scales$scale[i], xmin = xm)]
 })), "alpha_units_scales.csv")
+## S6b: per-unit alpha from xmin 100 m2 (user, 2026-12-05); same units and >= 50 gaps rule as S6
+put(gu[size >= 100, if (.N >= 50) .(n_tail = .N, alpha = fit_model(models$power_law, make_tail(size, 100, TRUE))$par[["alpha"]]),
+       by = .(tile, stratum)], "alpha_units100.csv")
 ## S7: share of gaps >= the crown, stand and large-stand xmins (user, 2026-12-04)
 cnt <- function(d, by) d[, c(list(n_1 = .N, a_1 = sum(footprint_area_m2)),
                              setNames(lapply(scales$xmin[-1], function(x) sum(size >= x)), paste0("n_", scales$xmin[-1])),
