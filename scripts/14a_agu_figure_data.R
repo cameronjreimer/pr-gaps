@@ -44,6 +44,7 @@
 ##                         to that class's gaps only; p_lo, p_hi = share of all gaps >= lo, > hi (S4e)
 ##   freq_1m.csv           probability per m2 of every 3 m gap size, 0.1-log10 bins (S4f)
 ##   alpha_units100.csv    per unit power-law alpha from xmin 100 m2, units with >= 50 such gaps (S6b)
+##   size_class_open_fits.csv  power law fitted to all gaps >= each S4a class's lower edge (S4h)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
 ##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
 ##                         forest type and all (S4c)
@@ -136,6 +137,10 @@ put(CL[, { x <- as.integer(s_all[s_all >= lo & s_all <= hi])
 ed <- unique(round(10^seq(0, log10(max(s_all)) + 0.1, by = 0.1))); ed[length(ed)] <- max(s_all) + 1L
 put(data.table(lo = head(ed, -1), hi = tail(ed, -1) - 1L)[, n := tabulate(findInterval(s_all, ed), length(ed) - 1L)][
   n > 0][, `:=`(x = sqrt(lo * hi), dens = n / (length(s_all) * (hi - lo + 1)))], "freq_1m.csv")
+## S4h: open-ended power law from each S4a class's lower edge, fitted to every gap >= it
+## (user, 2026-12-05); as S4's fits. p_lo = share of all gaps >= lo.
+put(CL[, .(alpha = fit_model(models$power_law, make_tail(s_all, lo, TRUE))$par[["alpha"]],
+           n = sum(s_all >= lo), p_lo = mean(s_all >= lo)), by = .(class, lo)], "size_class_open_fits.csv")
 ## S5: per forest type at the crown xmin (user, 2026-12-04); all gaps of each stratum, as 07
 X20 <- 20; N_BOOT <- 200; set.seed(20170920)
 g20 <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)][size >= X20]
