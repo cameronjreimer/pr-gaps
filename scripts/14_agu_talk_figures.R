@@ -469,6 +469,24 @@ p <- ggplot(c5, aes(x, p, colour = stratum)) +
                        legend.text = element_text(size = 13))
 save(p, "S5b_power_law_forest_type_own_points", 8.5, 6.5, "supplement")
 
+## S5c: as S5 from xmin 100 m2 (user, 2026-12-05). Points = S4a's (every 3 m gap); one
+## power law per forest type, each line from 100 m2 to the type's largest gap, anchored at the
+## share of all gaps >= 100 m2.
+a100 <- rd("alpha_stratum100.csv")[stratum %in% STRATA]
+l100 <- a100[, { x <- exp(seq(log(xmin), log(xmax), length.out = 200)); .(x = x, p = p_xmin_all * ((x - 0.5) / (xmin - 0.5))^(1 - alpha)) },
+             by = stratum][, stratum := factor(stratum, levels = STRATA)]
+lab100 <- a100[match(STRATA, stratum), sprintf("%s: α = %.3f", SLAB[stratum], alpha)]
+p <- ggplot(c1, aes(x, p)) +
+  geom_point(size = 1.4, colour = "black") +
+  geom_line(data = l100, aes(colour = stratum), linewidth = 1) +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c1$p), 1)) +
+  scale_colour_manual(values = COLS, breaks = STRATA, labels = lab100, name = NULL) +
+  theme_talk() + theme(legend.position = c(0.03, 0.04), legend.justification = c(0, 0),
+                       legend.text = element_text(size = 13))
+save(p, "S5c_power_law_forest_type_100", 8.5, 6.5, "supplement")
+
 ## S6: distribution of per-unit alpha by forest type at each S4 xmin (user, 2026-12-04).
 ## Units = 1 km tile x forest type (>= 20 ha forest) with >= 50 gaps at that xmin; a type is
 ## drawn in a panel only with >= 5 units. Dots = medians. Shared x so the panels compare.

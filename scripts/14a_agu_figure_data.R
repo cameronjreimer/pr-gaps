@@ -38,6 +38,8 @@
 ##   gap_counts_units.csv, gap_counts_strata.csv  number (n_) and area in m2 (a_) of gaps >= 1,
 ##                         20, 88 and 311 m2 per unit (units of alpha_units.csv) and per forest
 ##                         type (all its gaps) (S7, S7b)
+##   alpha_stratum100.csv  power-law alpha per forest type and all forest from xmin 100 m2,
+##                         with each type's largest gap and the share of all gaps >= 100 m2 (S5c)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
 ##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
 ##                         forest type and all (S4c)
@@ -123,6 +125,12 @@ put(g20[, {
   t <- make_tail(size, X20, TRUE); d <- data.table(x = t$x, p = rev(cumsum(rev(t$w))) / t$n)
   d[unique(c(which(!duplicated(round(log10(x), 2))), .N))]
 }, by = stratum], "ccdf_stratum20.csv")
+## S5c: power law per forest type from xmin 100 m2 (user, 2026-12-05); all gaps of each
+## stratum, as S5; no bootstrap (no CIs on the figure). p_xmin_all = share of all gaps >= 100 m2,
+## where every line is anchored on S4's points; xmax = the type's largest gap.
+X100 <- 100
+put(g20[size >= X100, .(xmin = X100, alpha = fit_model(models$power_law, make_tail(size, X100, TRUE))$par[["alpha"]],
+                        n_tail = .N, xmax = max(size), p_xmin_all = mean(s_all >= X100)), by = stratum], "alpha_stratum100.csv")
 ## S6: per-unit alpha at the four S4 xmins (user, 2026-12-04); island-wide xmins, as S4
 scales <- fread(file.path(out, "gsfd_scales.csv"))
 gu <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)]
