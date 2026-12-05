@@ -407,6 +407,30 @@ pe <- ggplot(c1, aes(x, p)) +
   theme_talk()
 save(arrangeGrob(pe, pc, ncol = 2, widths = c(1.2, 1)), "S4e_gap_size_classes_fits", 15, 6.5, "supplement")
 
+## S4g: S4e with each class's fit extended over the whole size range (user, 2026-12-05).
+## Solid = S4e's line within the class; dashed = the same alpha as an open-ended power law,
+## P = p_lo ((x - 0.5) / (lo - 0.5))^(1 - alpha), anchored at the class's lower edge and drawn
+## from 1 m2 to the largest gap, kept to P <= 1. Branch (alpha < 1) has no such form: its
+## extension rises above 1 and is not drawn.
+ext <- cf[, { x <- exp(seq(0, log(max(c1$x)), length.out = 400)); .(x = x, p = p_lo * ((x - 0.5) / (lo - 0.5))^(1 - alpha)) },
+          by = class][is.finite(p) & p <= 1 & p >= min(c1$p) / 3]
+pg <- ggplot(c1, aes(x, p)) +
+  annotate("segment", x = c(20, 100, 900), xend = c(20, 100, 900), y = 0, yend = 1.3, linetype = 3, colour = "grey50") +
+  geom_point(size = 1.4, colour = "grey55") +
+  geom_line(data = ext, aes(colour = class), linewidth = 0.8, linetype = 2) +
+  geom_line(data = lcf, aes(colour = class), linewidth = 1.3) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x1 / 1.04, xend = x1 / 1.04, y = YB / 1.35, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_text(data = cls_e, aes(x = xm, y = YT, label = class, colour = class), inherit.aes = FALSE, size = 5) +
+  geom_text(data = lab_e, aes(x, y, label = label, colour = class), inherit.aes = FALSE, hjust = 1, size = 4.8) +
+  scale_colour_manual(values = CCOLS, guide = "none") +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c1$p), YT * 1.6)) +
+  theme_talk()
+save(arrangeGrob(pg, pc, ncol = 2, widths = c(1.2, 1)), "S4g_gap_size_classes_fits_extended", 15, 6.5, "supplement")
+
 ## S4f: S4e as a frequency plot (user, 2026-12-05): points = probability per m2 of a gap's size
 ## (0.1-log10 bins); lines = the same within-class fits as S4e, each the fitted pmf times the
 ## class's share of gaps, so every fit is a straight segment of slope -alpha.
