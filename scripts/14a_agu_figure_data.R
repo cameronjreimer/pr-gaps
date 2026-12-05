@@ -40,6 +40,8 @@
 ##                         type (all its gaps) (S7, S7b)
 ##   alpha_stratum100.csv  power-law alpha per forest type and all forest from xmin 100 m2,
 ##                         with each type's largest gap and the share of all gaps >= 100 m2 (S5c)
+##   size_class_fits.csv   discrete power law bounded to each S4a size class (lo..hi m2), fitted
+##                         to that class's gaps only; p_lo, p_hi = share of all gaps >= lo, > hi (S4e)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
 ##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
 ##                         forest type and all (S4c)
@@ -110,6 +112,23 @@ put(rbindlist(lapply(list(c("branch", 1), c("crown", 20), c("stand", ceiling(sta
   data.table(scale = v[1], xmin = xm, alpha = fit_model(models$power_law, t)$par[["alpha"]], n_tail = t$n,
              p_xmin = t$n / length(s_all), median = median(s_all), p95 = quantile(s_all, 0.95, names = FALSE))
 })), "gsfd_scales.csv")
+## S4e: power law fitted within each S4a size class (user, 2026-12-05): a discrete power law
+## bounded to the class, p(k) = k^-alpha / sum_{j=lo..hi} j^-alpha for lo <= k <= hi, fitted by
+## exact maximum likelihood to that class's gaps only.
+## p_lo / p_hi = share of all gaps >= lo / > hi, so the plotted line meets S4a's points at both ends.
+fit_bounded <- function(x, lo, hi) {
+  tb <- tabulate(x - lo + 1L, hi - lo + 1L); k <- lo:hi; lk <- log(k); slk <- sum(tb * lk); n <- sum(tb)
+  nll <- function(a) a * slk + n * log(sum(exp(-a * lk)))
+  optimize(nll, c(0.01, 6), tol = 1e-8)$minimum
+}
+CL <- data.table(class = c("branch", "crown", "stand", "large stand"), lo = c(1L, 20L, 100L, 900L),
+                 hi = c(19L, 99L, 899L, as.integer(max(s_all))))
+## Large stand is open-ended: no upper bound (hi = NA), the usual power law from 900 m2
+## (make_tail / fit_model as S4). Capping it at the largest gap bends the fitted line down there.
+put(CL[, { x <- as.integer(s_all[s_all >= lo & s_all <= hi])
+  .(alpha = if (class == "large stand") fit_model(models$power_law, make_tail(x, lo, TRUE))$par[["alpha"]] else fit_bounded(x, lo, hi),
+    n = length(x), p_lo = mean(s_all >= lo), p_hi = mean(s_all > hi)) }, by = .(class, lo, hi)][class == "large stand", hi := NA],
+  "size_class_fits.csv")
 ## S5: per forest type at the crown xmin (user, 2026-12-04); all gaps of each stratum, as 07
 X20 <- 20; N_BOOT <- 200; set.seed(20170920)
 g20 <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)][size >= X20]

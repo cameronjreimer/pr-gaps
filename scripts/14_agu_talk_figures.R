@@ -377,6 +377,36 @@ save(pc, "S4c_gap_area_classes", 8, 6.5, "supplement")
 ## S4d: S4a (left) and S4c (right) side by side (user, 2026-12-05)
 save(arrangeGrob(pa, pc, ncol = 2, widths = c(1.2, 1)), "S4d_gap_size_classes_combined", 15, 6.5, "supplement")
 
+## S4e: S4d with a power law fitted within each size class, to that class's gaps only
+## (user, 2026-12-05; bounded discrete MLE, 14a). Each line spans only its class, drawn as
+## P(X >= hi + 1) + P(lo <= X <= hi) x the fit's survival within the class, so it meets the
+## points at the class edges; large stand is open-ended (usual power law from 900 m2). alpha values
+## top right in the class colours.
+cf <- rd("size_class_fits.csv")
+## large stand: open-ended, so its line is the usual power-law CCDF from 900 m2 to the largest gap
+lcf <- rbind(cf[!is.na(hi), { k <- lo:hi; w <- k^-alpha; S <- rev(cumsum(rev(w))) / sum(w)
+  i <- unique(round(exp(seq(0, log(length(k)), length.out = 300))))
+  .(x = k[i], p = p_hi + (p_lo - p_hi) * S[i]) }, by = class],
+  cf[is.na(hi), { x <- exp(seq(log(lo), log(max(c1$x)), length.out = 300)); .(x = x, p = p_lo * ((x - 0.5) / (lo - 0.5))^(1 - alpha)) }, by = class])
+cls_e <- cf[cls, on = .(class = cls)]
+lab_e <- cf[, .(class, label = sprintf("α %s : %.2f", class, alpha), x = max(c1$x),   # upper right, clear of the data
+                y = 10^(-0.5 - 0.42 * (seq_len(.N) - 1)))]
+pe <- ggplot(c1, aes(x, p)) +
+  annotate("segment", x = c(20, 100, 900), xend = c(20, 100, 900), y = 0, yend = 1.3, linetype = 3, colour = "grey50") +  # stop below the labels
+  geom_point(size = 1.4, colour = "grey55") +
+  geom_line(data = lcf, aes(colour = class), linewidth = 1.3) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x1 / 1.04, xend = x1 / 1.04, y = YB / 1.35, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_text(data = cls_e, aes(x = xm, y = YT, label = class, colour = class), inherit.aes = FALSE, size = 5) +
+  geom_text(data = lab_e, aes(x, y, label = label, colour = class), inherit.aes = FALSE, hjust = 1, size = 4.8) +
+  scale_colour_manual(values = CCOLS, guide = "none") +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c1$p), YT * 1.6)) +
+  theme_talk()
+save(arrangeGrob(pe, pc, ncol = 2, widths = c(1.2, 1)), "S4e_gap_size_classes_fits", 15, 6.5, "supplement")
+
 ## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
 ## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
