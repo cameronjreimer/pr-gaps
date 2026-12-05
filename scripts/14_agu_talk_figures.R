@@ -441,7 +441,7 @@ lab_h <- of[, .(class, label = sprintf("α %s (≥ %s m²) : %.2f", class, forma
 vb <- approx(log(c1$x), c1$p, log(c(20, 100, 900)))$y      # dotted lines start at the points, clear of the labels
 ph <- ggplot(c1, aes(x, p)) +
   annotate("segment", x = c(20, 100, 900), xend = c(20, 100, 900), y = vb, yend = 1.3, linetype = 3, colour = "grey50") +
-  geom_point(size = 1.4, colour = "grey55") +
+  geom_point(size = 1.4, colour = "black") +             # black, as S4d (user, 2026-12-05)
   geom_line(data = loh, aes(colour = class), linewidth = 1.1) +
   geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
   geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB, colour = class), inherit.aes = FALSE, linewidth = 1) +
