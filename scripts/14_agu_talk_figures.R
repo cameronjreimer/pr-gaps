@@ -333,45 +333,49 @@ save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 
 ## S4a: size distribution of every 3 m gap, points only (no fit), with the branch (1-20 m2),
 ## crown (20-100 m2), stand (100-900 m2) and large stand (>= 900 m2) size ranges marked along
-## the top (user, 2026-12-05).
-## Points = S4's CCDF; dotted lines at the class boundaries.
+## the top (user, 2026-12-05). Points = S4's CCDF; dotted lines at the class boundaries;
+## brackets and labels in each class's colour (CCOLS, shared with S4c; same hues as S4's SCOLS).
 c1 <- rd("ccdf_1m.csv")
+CCOLS <- c(branch = "#7a0bb0", crown = "#d4458a", stand = "#f99a1c", "large stand" = "#2f9e8f")
 cls <- data.table(cls = c("branch", "crown", "stand", "large stand"), x0 = c(1, 20, 100, 900),
                   x1 = c(20, 100, 900, max(c1$x)))
 cls[, xm := sqrt(x0 * x1)]
 YB <- 3; YT <- 7                                       # bracket and label heights above P = 1
-s4a <- function(classes, name) {                     # classes = FALSE: points only (user, 2026-12-05)
+s4a <- function(classes) {                           # classes = FALSE: points only (user, 2026-12-05)
   p <- ggplot(c1, aes(x, p))
   if (classes) p <- p + geom_vline(xintercept = c(20, 100, 900), linetype = 3, colour = "grey50")
   p <- p + geom_point(size = 1.4, colour = "black")
   if (classes) p <- p +
-    geom_segment(data = cls, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
-    geom_segment(data = cls, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
-    geom_segment(data = cls, aes(x = x1 / 1.04, xend = x1 / 1.04, y = YB / 1.35, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
-    geom_text(data = cls, aes(x = xm, y = YT, label = cls), inherit.aes = FALSE, size = 5)
-  p <- p +
+    geom_segment(data = cls, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB, colour = cls), inherit.aes = FALSE, linewidth = 1) +
+    geom_segment(data = cls, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB, colour = cls), inherit.aes = FALSE, linewidth = 1) +
+    geom_segment(data = cls, aes(x = x1 / 1.04, xend = x1 / 1.04, y = YB / 1.35, yend = YB, colour = cls), inherit.aes = FALSE, linewidth = 1) +
+    geom_text(data = cls, aes(x = xm, y = YT, label = cls, colour = cls), inherit.aes = FALSE, size = 5) +
+    scale_colour_manual(values = CCOLS, guide = "none")
+  p +
     scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
     scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
     coord_cartesian(ylim = c(min(c1$p), if (classes) YT * 1.6 else 1)) +
     theme_talk()
-  save(p, name, 8.5, 6.5, "supplement")
 }
-s4a(TRUE, "S4a_gap_size_distribution")
-s4a(FALSE, "S4a_gap_size_distribution_plain")
+pa <- s4a(TRUE)
+save(pa, "S4a_gap_size_distribution", 8.5, 6.5, "supplement")
+save(s4a(FALSE), "S4a_gap_size_distribution_plain", 8.5, 6.5, "supplement")
 
-## S4c: total gap area in each S4a size class, all forest (user, 2026-12-05). Labels = area
-## and share of all gap area.
+## S4c: total gap area in each S4a size class, all forest (user, 2026-12-05). Bars in the
+## class colours; labels = share of all gap area.
 ac <- rd("gap_area_classes.csv")[stratum == "all"][, share := area_ha / sum(area_ha)]
-ac[, class := factor(class, levels = c("branch", "crown", "stand", "large stand"),
-                     labels = c("Branch\n1–20 m²", "Crown\n20–100 m²", "Stand\n100–900 m²", "Large stand\n≥ 900 m²"))]
-p <- ggplot(ac, aes(class, area_ha)) +
-  geom_col(fill = "grey35", width = 0.65) +
-  geom_text(aes(label = sprintf("%s ha\n(%.0f%%)", format(round(area_ha), big.mark = ","), 100 * share)),
-            vjust = -0.25, size = 4.8, lineheight = 0.9) +
-  scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.15)), name = "Total gap area (ha)") +
+ac[, class := factor(class, levels = names(CCOLS))]
+pc <- ggplot(ac, aes(class, area_ha, fill = class)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = sprintf("%.0f%%", 100 * share)), vjust = -0.4, size = 4.8) +
+  scale_x_discrete(labels = c("Branch\n1–20 m²", "Crown\n20–100 m²", "Stand\n100–900 m²", "Large stand\n≥ 900 m²")) +
+  scale_fill_manual(values = CCOLS, guide = "none") +
+  scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.08)), name = "Total gap area (ha)") +
   labs(x = NULL) +
   theme_talk() + theme(panel.grid.major.x = element_blank())
-save(p, "S4c_gap_area_classes", 8, 6.5, "supplement")
+save(pc, "S4c_gap_area_classes", 8, 6.5, "supplement")
+## S4d: S4a (left) and S4c (right) side by side (user, 2026-12-05)
+save(arrangeGrob(pa, pc, ncol = 2, widths = c(1.2, 1)), "S4d_gap_size_classes_combined", 15, 6.5, "supplement")
 
 ## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
