@@ -331,6 +331,26 @@ p <- ggplot(cc, aes(x, p)) +
   theme_talk() + theme(legend.position = c(0.02, 0.04), legend.justification = c(0, 0))
 save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 
+## S4a: size distribution of every 3 m gap, points only (no fit), with the branch (1-20 m2),
+## crown (20-100 m2) and stand (>= 100 m2) size ranges marked along the top (user, 2026-12-05).
+## Points = S4's CCDF; dotted lines at the class boundaries.
+c1 <- rd("ccdf_1m.csv")
+cls <- data.table(cls = c("branch", "crown", "stand"), x0 = c(1, 20, 100), x1 = c(20, 100, max(c1$x)))
+cls[, xm := sqrt(x0 * x1)]
+YB <- 3; YT <- 7                                       # bracket and label heights above P = 1
+p <- ggplot(c1, aes(x, p)) +
+  geom_vline(xintercept = c(20, 100), linetype = 3, colour = "grey50") +
+  geom_point(size = 1.4, colour = "black") +
+  geom_segment(data = cls, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
+  geom_segment(data = cls, aes(x = x0 * 1.04, xend = x0 * 1.04, y = YB / 1.35, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
+  geom_segment(data = cls, aes(x = x1 / 1.04, xend = x1 / 1.04, y = YB / 1.35, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
+  geom_text(data = cls, aes(x = xm, y = YT, label = cls), inherit.aes = FALSE, size = 5) +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -8, -2), labels = scales::label_log(), name = expression("Fraction" >= A[gap])) +
+  coord_cartesian(ylim = c(min(c1$p), YT * 1.6)) +
+  theme_talk()
+save(p, "S4a_gap_size_distribution", 8.5, 6.5, "supplement")
+
 ## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
 ## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
