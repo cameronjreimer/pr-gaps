@@ -42,6 +42,7 @@
 ##                         with each type's largest gap and the share of all gaps >= 100 m2 (S5c)
 ##   size_class_fits.csv   discrete power law bounded to each S4a size class (lo..hi m2), fitted
 ##                         to that class's gaps only; p_lo, p_hi = share of all gaps >= lo, > hi (S4e)
+##   freq_1m.csv           probability per m2 of every 3 m gap size, 0.1-log10 bins (S4f)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
 ##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
 ##                         forest type and all (S4c)
@@ -129,6 +130,11 @@ put(CL[, { x <- as.integer(s_all[s_all >= lo & s_all <= hi])
   .(alpha = if (class == "large stand") fit_model(models$power_law, make_tail(x, lo, TRUE))$par[["alpha"]] else fit_bounded(x, lo, hi),
     n = length(x), p_lo = mean(s_all >= lo), p_hi = mean(s_all > hi)) }, by = .(class, lo, hi)][class == "large stand", hi := NA],
   "size_class_fits.csv")
+## S4f: gap size frequency of every 3 m gap (user, 2026-12-05): probability per m2 in log bins
+## of 0.1 log10 on integer edges (single sizes at the small end), = count / (N x bin width).
+ed <- unique(round(10^seq(0, log10(max(s_all)) + 0.1, by = 0.1))); ed[length(ed)] <- max(s_all) + 1L
+put(data.table(lo = head(ed, -1), hi = tail(ed, -1) - 1L)[, n := tabulate(findInterval(s_all, ed), length(ed) - 1L)][
+  n > 0][, `:=`(x = sqrt(lo * hi), dens = n / (length(s_all) * (hi - lo + 1)))], "freq_1m.csv")
 ## S5: per forest type at the crown xmin (user, 2026-12-04); all gaps of each stratum, as 07
 X20 <- 20; N_BOOT <- 200; set.seed(20170920)
 g20 <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "footprint_area_m2"))[, size := round(footprint_area_m2)][size >= X20]

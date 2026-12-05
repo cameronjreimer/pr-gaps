@@ -407,6 +407,34 @@ pe <- ggplot(c1, aes(x, p)) +
   theme_talk()
 save(arrangeGrob(pe, pc, ncol = 2, widths = c(1.2, 1)), "S4e_gap_size_classes_fits", 15, 6.5, "supplement")
 
+## S4f: S4e as a frequency plot (user, 2026-12-05): points = probability per m2 of a gap's size
+## (0.1-log10 bins); lines = the same within-class fits as S4e, each the fitted pmf times the
+## class's share of gaps, so every fit is a straight segment of slope -alpha.
+fq <- rd("freq_1m.csv")
+lff <- cf[, { hi2 <- if (is.na(hi)) max(c1$x) else hi; k <- unique(round(exp(seq(log(lo), log(hi2), length.out = 200))))
+  share <- p_lo - p_hi
+  d <- if (is.na(hi)) share * (alpha - 1) / (lo - 0.5) * ((k - 0.5) / (lo - 0.5))^-alpha   # open-ended, as S4
+       else share * k^-alpha / sum((lo:hi)^-alpha)
+  .(x = k, p = d) }, by = class]
+FB <- max(fq$dens) * 4; FT <- max(fq$dens) * 25         # bracket and label heights
+lab_f <- cf[, .(class, label = sprintf("α %s : %.2f", class, alpha), x = max(c1$x),
+                y = 10^(log10(FB) - 1.2 - 0.75 * (seq_len(.N) - 1)))]
+pf <- ggplot(fq, aes(x, dens)) +
+  annotate("segment", x = c(20, 100, 900), xend = c(20, 100, 900), y = 0, yend = max(fq$dens) * 1.6, linetype = 3, colour = "grey50") +
+  geom_point(size = 1.8, colour = "grey55") +
+  geom_line(data = lff, aes(x, p, colour = class), linewidth = 1.3) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x1 / 1.04, y = FB, yend = FB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x0 * 1.04, xend = x0 * 1.04, y = FB / 1.8, yend = FB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_segment(data = cls_e, aes(x = x1 / 1.04, xend = x1 / 1.04, y = FB / 1.8, yend = FB, colour = class), inherit.aes = FALSE, linewidth = 1) +
+  geom_text(data = cls_e, aes(x = xm, y = FT, label = class, colour = class), inherit.aes = FALSE, size = 5) +
+  geom_text(data = lab_f, aes(x, y, label = label, colour = class), inherit.aes = FALSE, hjust = 1, size = 4.8) +
+  scale_colour_manual(values = CCOLS, guide = "none") +
+  scale_x_log10(labels = scales::label_log(), name = expression("Gap area (A"[gap] * ", m"^2 * ")")) +
+  scale_y_log10(breaks = 10^seq(0, -12, -2), labels = scales::label_log(), name = expression("Probability density (m"^-2 * ")")) +
+  coord_cartesian(ylim = c(min(fq$dens), FT * 3)) +
+  theme_talk()
+save(arrangeGrob(pf, pc, ncol = 2, widths = c(1.2, 1)), "S4f_gap_size_classes_freq", 15, 6.5, "supplement")
+
 ## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin
 ## (P(X >= xmin) x fitted survival) and drawn over the whole size range.
