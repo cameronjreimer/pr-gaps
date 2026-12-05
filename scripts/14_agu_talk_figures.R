@@ -332,15 +332,17 @@ p <- ggplot(cc, aes(x, p)) +
 save(p, "S2_ccdf_power_law", 8.5, 6, "supplement")
 
 ## S4a: size distribution of every 3 m gap, points only (no fit), with the branch (1-20 m2),
-## crown (20-100 m2) and stand (>= 100 m2) size ranges marked along the top (user, 2026-12-05).
+## crown (20-100 m2), stand (100-900 m2) and large stand (>= 900 m2) size ranges marked along
+## the top (user, 2026-12-05).
 ## Points = S4's CCDF; dotted lines at the class boundaries.
 c1 <- rd("ccdf_1m.csv")
-cls <- data.table(cls = c("branch", "crown", "stand"), x0 = c(1, 20, 100), x1 = c(20, 100, max(c1$x)))
+cls <- data.table(cls = c("branch", "crown", "stand", "large stand"), x0 = c(1, 20, 100, 900),
+                  x1 = c(20, 100, 900, max(c1$x)))
 cls[, xm := sqrt(x0 * x1)]
 YB <- 3; YT <- 7                                       # bracket and label heights above P = 1
 s4a <- function(classes, name) {                     # classes = FALSE: points only (user, 2026-12-05)
   p <- ggplot(c1, aes(x, p))
-  if (classes) p <- p + geom_vline(xintercept = c(20, 100), linetype = 3, colour = "grey50")
+  if (classes) p <- p + geom_vline(xintercept = c(20, 100, 900), linetype = 3, colour = "grey50")
   p <- p + geom_point(size = 1.4, colour = "black")
   if (classes) p <- p +
     geom_segment(data = cls, aes(x = x0 * 1.04, xend = x1 / 1.04, y = YB, yend = YB), inherit.aes = FALSE, linewidth = 0.8) +
@@ -360,8 +362,8 @@ s4a(FALSE, "S4a_gap_size_distribution_plain")
 ## S4c: total gap area in each S4a size class, all forest (user, 2026-12-05). Labels = area
 ## and share of all gap area.
 ac <- rd("gap_area_classes.csv")[stratum == "all"][, share := area_ha / sum(area_ha)]
-ac[, class := factor(class, levels = c("branch", "crown", "stand"),
-                     labels = c("Branch\n1–20 m²", "Crown\n20–100 m²", "Stand\n≥ 100 m²"))]
+ac[, class := factor(class, levels = c("branch", "crown", "stand", "large stand"),
+                     labels = c("Branch\n1–20 m²", "Crown\n20–100 m²", "Stand\n100–900 m²", "Large stand\n≥ 900 m²"))]
 p <- ggplot(ac, aes(class, area_ha)) +
   geom_col(fill = "grey35", width = 0.65) +
   geom_text(aes(label = sprintf("%s ha\n(%.0f%%)", format(round(area_ha), big.mark = ","), 100 * share)),
@@ -369,7 +371,7 @@ p <- ggplot(ac, aes(class, area_ha)) +
   scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.15)), name = "Total gap area (ha)") +
   labs(x = NULL) +
   theme_talk() + theme(panel.grid.major.x = element_blank())
-save(p, "S4c_gap_area_classes", 6.5, 6.5, "supplement")
+save(p, "S4c_gap_area_classes", 8, 6.5, "supplement")
 
 ## S4: power laws fitted from three minimum gap sizes, after Fischer et al. 2026 Fig. 3b.
 ## Points = CCDF of every 3 m gap (>= 1 m2); lines = each fit's CCDF, anchored at its xmin

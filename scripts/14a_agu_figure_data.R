@@ -39,7 +39,8 @@
 ##                         20, 88 and 311 m2 per unit (units of alpha_units.csv) and per forest
 ##                         type (all its gaps) (S7, S7b)
 ##   gap_area_classes.csv  number and total area (ha) of gaps per size class: branch 1-20 m2,
-##                         crown 20-100 m2, stand >= 100 m2; per forest type and all (S4c)
+##                         crown 20-100 m2, stand 100-900 m2, large stand >= 900 m2; per
+##                         forest type and all (S4c)
 ##   lfdp_quadrat_fit_stats.csv                   derived/validation/lfdp
 ##   boundary.gpkg, zones.gpkg                    island outline, Holdridge strata (simplified 20 m)
 ## ---------------------------------------------------------------------------
@@ -141,10 +142,11 @@ ga <- fread(file.path(dir_in, "gaps_3m.csv"), select = c("tile", "stratum", "foo
 put(cnt(ga[fread(file.path(out, "alpha_units.csv"))[, .(tile, stratum)], on = .(tile, stratum), nomatch = 0], c("tile", "stratum")),
     "gap_counts_units.csv")
 put(cnt(rbind(ga[stratum %in% names(table(ZONES))], copy(ga)[, stratum := "all"]), "stratum"), "gap_counts_strata.csv")
-## S4c: total gap area in the branch (1-20 m2), crown (20-100 m2) and stand (>= 100 m2) classes
+## S4c: total gap area in the branch (1-20 m2), crown (20-100 m2), stand (100-900 m2) and
+## large stand (>= 900 m2, user 2026-12-05) classes
 ## of S4a, every 3 m gap (as S4a); per forest type and all forest (user, 2026-12-05)
 gc <- rbind(ga[stratum %in% names(table(ZONES))], copy(ga)[, stratum := "all"])
-gc[, class := fifelse(size < 20, "branch", fifelse(size < 100, "crown", "stand"))]
+gc[, class := fifelse(size < 20, "branch", fifelse(size < 100, "crown", fifelse(size < 900, "stand", "large stand")))]
 put(gc[, .(n = .N, area_ha = sum(footprint_area_m2) / 1e4), by = .(stratum, class)][order(stratum, class)], "gap_area_classes.csv")
 put(fread(file.path("derived", "validation", "lfdp", "quadrat_fit_stats.csv")), "lfdp_quadrat_fit_stats.csv")
 
